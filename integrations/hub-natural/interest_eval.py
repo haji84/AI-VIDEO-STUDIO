@@ -91,6 +91,36 @@ def validate_reviews(data):
     return result
 
 
+
+def _variant_hooks(ranked, scenes):
+    """Propose distinct, event-specific opening candidates; never render or approve."""
+    themes = {"A_challenge": {"capture"}, "B_discovery": {"discovery"},
+              "C_wildlife": {"observation", "closeup", "other_wildlife"}}
+    clear = {s["sceneId"] for s in scenes if s["eligible"] and s["editorial"]["clarity"] >= 2}
+    selected = {}
+    for mode, tags in themes.items():
+        candidates = [s for s in ranked[mode] if s["event"] in tags and s["sceneId"] in clear]
+        # The selected top openings are audited together below. No claim of an
+        # optimal alternative assignment, species identification or safety QA.
+        selected[mode] = candidates[0] if candidates else None
+    conflicts = []
+    modes = list(themes)
+    for i, mode in enumerate(modes):
+        a = selected[mode]
+        if a is None:
+            continue
+        for other in modes[i+1:]:
+            b = selected[other]
+            if (b is not None and a["sourceSha256"] == b["sourceSha256"]
+                    and max(a["inSeconds"], b["inSeconds"]) < min(a["outSeconds"], b["outSeconds"])):
+                conflicts.append([mode, other])
+    missing = [mode for mode in modes if selected[mode] is None]
+    return {"status": "HOLD" if missing or conflicts else "CANDIDATES_FOR_HUMAN_REVIEW",
+            "openings": selected, "missingThemes": missing, "overlappingThemes": conflicts,
+            "rendered": False, "publishingAllowed": False,
+            "note": "EDITORIAL_HYPOTHESIS_ONLY_NOT_SEMANTIC_OR_PRIVACY_QA"}
+
+
 def rank_reviewed(data):
     scenes = validate_reviews(data)
     ranked = {}
@@ -113,6 +143,7 @@ def rank_reviewed(data):
     return {"schema": RESULT_SCHEMA, "status": "REVIEW_REQUIRED",
             "scenesTotal": len(scenes), "reviewedEligible": len(eligible),
             "needsReview": len(scenes)-len(eligible), "ranked": ranked,
+            "variantHooks": _variant_hooks(ranked, scenes),
             "viralityCalibration": "NOT_AVAILABLE_NO_POST_PERFORMANCE",
             "semanticModelAccuracy": "NOT_EVALUATED",
             "privacyCheck": "NOT_PERFORMED",
