@@ -182,4 +182,33 @@ class Tests(unittest.TestCase):
         with self.assertRaisesRegex(ReviewHold,'SPECIES_NIGHT_CONFLICT'):
             evaluated_species_windows([a,c],[])
 
+
+    def test_variant_hooks_choose_distinct_reviewed_event_themes(self):
+        r=rank_reviewed({'schema':SCHEMA,'scenes':[
+            scene(SHA1,0,3,'capture'),scene(SHA1,3,6,'discovery'),
+            scene(SHA1,6,9,'observation')]})['variantHooks']
+        self.assertEqual(r['status'],'CANDIDATES_FOR_HUMAN_REVIEW')
+        self.assertEqual([r['openings'][k]['event'] for k in ('A_challenge','B_discovery','C_wildlife')],
+                         ['capture','discovery','observation'])
+        self.assertEqual(r['overlappingThemes'],[])
+        self.assertFalse(r['rendered'])
+        self.assertFalse(r['publishingAllowed'])
+
+    def test_variant_hooks_hold_missing_or_unreviewed_themes(self):
+        r=rank_reviewed({'schema':SCHEMA,'scenes':[
+            scene(),scene(SHA2,0,2,'discovery',evidence='model_suggestion'),
+            scene(SHA2,2,4,'observation',rating={'hook':4,'clarity':1,'action':4,'payoff':4,'surprise':4})]})['variantHooks']
+        self.assertEqual(r['status'],'HOLD')
+        self.assertEqual(r['missingThemes'],['B_discovery','C_wildlife'])
+        self.assertIsNone(r['openings']['B_discovery'])
+
+    def test_variant_hooks_hold_overlapping_source_intervals(self):
+        r=rank_reviewed({'schema':SCHEMA,'scenes':[
+            scene(SHA1,0,4,'capture'),scene(SHA1,3,6,'discovery'),
+            scene(SHA2,3,6,'closeup')]})['variantHooks']
+        self.assertEqual(r['status'],'HOLD')
+        self.assertEqual(r['missingThemes'],[])
+        self.assertEqual(r['overlappingThemes'],[['A_challenge','B_discovery']])
+
+
 if __name__=='__main__': unittest.main()
