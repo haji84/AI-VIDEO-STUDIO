@@ -57,8 +57,8 @@ jobs:
           # A known runner apt mirror had DNS failures; use a published GitHub
           # release archive and its published SHA-256 checksum when needed.
           if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
-            asset='ffmpeg-n9.0-latest-linux64-gpl-9.0.tar.xz'
-            base='https://github.com/BtbN/FFmpeg-Builds/releases/download/latest'
+            asset='ffmpeg-n9.1-latest-linux64-gpl-9.1.tar.xz'
+            base='https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest'
             mkdir -p "$RUNNER_TEMP/btbn-ffmpeg"
             curl -fsSL --retry 2 --connect-timeout 15 --max-time 220 \
               -o "$RUNNER_TEMP/$asset" "$base/$asset"
