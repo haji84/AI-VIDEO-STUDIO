@@ -93,30 +93,63 @@ def validate_reviews(data):
 
 
 def _variant_hooks(ranked, scenes):
-    """Propose distinct, event-specific opening candidates; never render or approve."""
+    """Propose a bounded, rank-priority non-overlapping trio; never approve."""
     themes = {"A_challenge": {"capture"}, "B_discovery": {"discovery"},
               "C_wildlife": {"observation", "closeup", "other_wildlife"}}
     clear = {s["sceneId"] for s in scenes if s["eligible"] and s["editorial"]["clarity"] >= 2}
-    selected = {}
-    for mode, tags in themes.items():
-        candidates = [s for s in ranked[mode] if s["event"] in tags and s["sceneId"] in clear]
-        # The selected top openings are audited together below. No claim of an
-        # optimal alternative assignment, species identification or safety QA.
-        selected[mode] = candidates[0] if candidates else None
-    conflicts = []
     modes = list(themes)
+    candidates = {mode: [s for s in ranked[mode] if s["event"] in tags and s["sceneId"] in clear]
+                  for mode, tags in themes.items()}
+    selected = {mode: items[0] if items else None for mode, items in candidates.items()}
+    missing = [mode for mode in modes if not candidates[mode]]
+
+    def overlaps(a, b):
+        return (a["sourceSha256"] == b["sourceSha256"] and
+                max(a["inSeconds"], b["inSeconds"]) < min(a["outSeconds"], b["outSeconds"]))
+
+    # Prefer the highest ranked A, then B, then C, but try alternatives when
+    # their intervals conflict. This is not a maximum-total-score search.
+    # Cap work for large input sets; exhaustion is HOLD, not infeasibility.
+    budget = 100_000
+    attempts = 0
+    search_status = "MISSING_THEME" if missing else "NO_COMPATIBLE_TRIO"
+    if not missing:
+        def find(depth, prefix):
+            nonlocal attempts
+            if depth == len(modes):
+                return prefix
+            for item in candidates[modes[depth]]:
+                if attempts >= budget:
+                    return None
+                attempts += 1
+                if any(overlaps(item, previous) for previous in prefix):
+                    continue
+                found = find(depth + 1, prefix + [item])
+                if found is not None:
+                    return found
+                if attempts >= budget:
+                    return None
+            return None
+
+        found = find(0, [])
+        if found is not None:
+            selected = dict(zip(modes, found))
+            search_status = "COMPATIBLE_TRIO"
+        elif attempts >= budget:
+            search_status = "SEARCH_LIMIT_REACHED"
+
+    conflicts = []
     for i, mode in enumerate(modes):
         a = selected[mode]
         if a is None:
             continue
         for other in modes[i+1:]:
             b = selected[other]
-            if (b is not None and a["sourceSha256"] == b["sourceSha256"]
-                    and max(a["inSeconds"], b["inSeconds"]) < min(a["outSeconds"], b["outSeconds"])):
+            if b is not None and overlaps(a, b):
                 conflicts.append([mode, other])
-    missing = [mode for mode in modes if selected[mode] is None]
-    return {"status": "HOLD" if missing or conflicts else "CANDIDATES_FOR_HUMAN_REVIEW",
+    return {"status": "CANDIDATES_FOR_HUMAN_REVIEW" if search_status == "COMPATIBLE_TRIO" else "HOLD",
             "openings": selected, "missingThemes": missing, "overlappingThemes": conflicts,
+            "searchStatus": search_status,
             "rendered": False, "publishingAllowed": False,
             "note": "EDITORIAL_HYPOTHESIS_ONLY_NOT_SEMANTIC_OR_PRIVACY_QA"}
 
