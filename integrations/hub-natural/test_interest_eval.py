@@ -211,4 +211,28 @@ class Tests(unittest.TestCase):
         self.assertEqual(r['overlappingThemes'],[['A_challenge','B_discovery']])
 
 
+    def test_variant_hooks_use_alternative_when_top_conflicts(self):
+        lower = {'hook':3,'clarity':3,'action':3,'payoff':3,'surprise':2}
+        scenes = [scene(SHA1,0,4,'capture'),
+                  scene(SHA1,3,6,'discovery'),
+                  scene(SHA2,0,2,'discovery',rating=lower),
+                  scene(SHA2,3,6,'closeup')]
+        for ordered in (scenes, list(reversed(scenes))):
+            r = rank_reviewed({'schema':SCHEMA,'scenes':ordered})['variantHooks']
+            self.assertEqual(r['status'],'CANDIDATES_FOR_HUMAN_REVIEW')
+            self.assertEqual(r['openings']['B_discovery']['sourceSha256'], SHA2)
+            self.assertEqual(r['overlappingThemes'], [])
+            self.assertFalse(r['publishingAllowed'])
+            self.assertFalse(r['rendered'])
+
+    def test_variant_hooks_backtrack_challenge_when_no_discovery_fits(self):
+        lower = {'hook':3,'clarity':3,'action':3,'payoff':3,'surprise':2}
+        scenes = [scene(SHA1,0,4,'capture'), scene(SHA1,3,6,'discovery'),
+                  scene(SHA2,0,2,'capture',rating=lower), scene(SHA2,3,6,'observation')]
+        r = rank_reviewed({'schema':SCHEMA,'scenes':scenes})['variantHooks']
+        self.assertEqual(r['status'],'CANDIDATES_FOR_HUMAN_REVIEW')
+        self.assertEqual(r['openings']['A_challenge']['sourceSha256'], SHA2)
+        self.assertFalse(r['publishingAllowed'])
+
+
 if __name__=='__main__': unittest.main()
