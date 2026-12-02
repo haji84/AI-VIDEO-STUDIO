@@ -128,6 +128,73 @@ class HabuPipelineTests(unittest.TestCase):
                             for v in result['drafts'].values()))
         self.assertTrue(all(v['fullDecode']=='PASS' for v in result['drafts'].values()))
 
+    def test_render_uses_compatible_hooks_not_top_ranked_overlapping_scene(self):
+        from interest_eval import SCHEMA, rank_reviewed
+        label_data = json.loads(self.labels.read_text())
+        # Highest-scoring discovery overlaps the only capture; alternative
+        # discovery is from another synthetic video.
+        label_data['clips'].append({'file': 'a.mp4', 'sha256': self.sha_a,
+                                   'start': 0.4, 'end': 0.8,
+                                   'tag': 'discovery', 'reviewed': True})
+        labels = self.folder / 'alternative-labels.json'
+        labels.write_text(json.dumps(label_data), encoding='utf8')
+        clips = subject.validate_labels(self.sources, labels)
+        def rating(c):
+            value = 4 if c['start'] == 0.4 else 2
+            return dict.fromkeys(('hook', 'clarity', 'action', 'payoff', 'surprise'), value)
+        reviews = {'schema': SCHEMA, 'scenes': [
+            {'sourceSha256': c['sha256'], 'start': c['start'], 'end': c['end'],
+             'event': c['tag'], 'reviewed': True, 'eventEvidence': 'human_checked',
+             'subjectVisible': True, 'editorial': rating(c)} for c in clips]}
+        ranking = rank_reviewed(reviews)
+        hooks = ranking['variantHooks']
+        self.assertEqual(hooks['searchStatus'], 'COMPATIBLE_TRIO')
+        self.assertEqual(hooks['openings']['B_discovery']['sourceSha256'], self.sha_b)
+        self.assertEqual(ranking['ranked']['B_discovery'][0]['sourceSha256'], self.sha_a)
+        plans = subject.create_plans(clips, interest_ranking=ranking)
+        for name, hook in hooks['openings'].items():
+            c = plans[name]['clips'][0]
+            self.assertEqual((c['sha256'], c['start'], c['end'], c['tag']),
+                             (hook['sourceSha256'], hook['inSeconds'], hook['outSeconds'], hook['event']))
+        private_path = self.folder / 'alternative-reviews.json'
+        private_path.write_text(json.dumps(reviews), encoding='utf8')
+        dest = self.folder / 'alternative-output'
+        result = subject.render(self.sources, labels, dest, interest_file=private_path)
+        for name, hook in hooks['openings'].items():
+            first = result['drafts'][name]['parts'][0]
+            self.assertEqual(first, {'sourceSha256': hook['sourceSha256'],
+                                      'inSeconds': hook['inSeconds'],
+                                      'outSeconds': hook['outSeconds'], 'tag': hook['event']})
+            self.assertEqual(result['drafts'][name]['fullDecode'], 'PASS')
+            self.assertEqual(subject.sha_file(dest / result['drafts'][name]['file']),
+                             result['drafts'][name]['sha256'])
+        self.assertFalse(result['public_safe'])
+        self.assertEqual(result['posting'], 'NOT_IMPLEMENTED')
+        self.assertEqual(subject.sha_file(self.sources / 'a.mp4'), self.sha_a)
+        self.assertEqual(subject.sha_file(self.sources / 'b.mp4'), self.sha_b)
+
+    def test_editorial_hook_hold_is_not_bypassed_by_render_planner(self):
+        from interest_eval import SCHEMA, rank_reviewed
+        clips = subject.validate_labels(self.sources, self.labels)
+        # The only discovery is low clarity; it can be ranked but cannot
+        # constitute a verified clear opening.
+        reviews = {'schema': SCHEMA, 'scenes': [
+            {'sourceSha256': c['sha256'], 'start': c['start'], 'end': c['end'],
+             'event': c['tag'], 'reviewed': True, 'eventEvidence': 'human_checked',
+             'subjectVisible': True,
+             'editorial': {'hook': 3, 'clarity': 1 if c['tag'] == 'discovery' else 3,
+                           'action': 3, 'payoff': 3, 'surprise': 3}} for c in clips]}
+        ranking = rank_reviewed(reviews)
+        self.assertEqual(ranking['variantHooks']['status'], 'HOLD')
+        with self.assertRaisesRegex(subject.Hold, 'INTEREST_HOOKS_HOLD'):
+            subject.create_plans(clips, interest_ranking=ranking)
+        private_path = self.folder / 'hold-reviews.json'
+        private_path.write_text(json.dumps(reviews), encoding='utf8')
+        dest = self.folder / 'hook-hold-output'
+        with self.assertRaisesRegex(subject.Hold, 'INTEREST_HOOKS_HOLD'):
+            subject.render(self.sources, self.labels, dest, interest_file=private_path)
+        self.assertFalse(dest.exists())
+
     def test_no_discovery_scene_means_no_discovery_draft_claim(self):
         reviewed=subject.validate_labels(self.sources,self.labels)
         changed=[{**c} for c in reviewed]
