@@ -162,12 +162,17 @@ def create_plans(clips, *, max_clips=4, interest_ranking=None):
     """Select three *distinct editorial hypotheses*, not asserted viral winners.
 
     If interest_ranking is supplied, all scored scenes must match actual
-    source SHA, segment times, and previously reviewed event labels. Without
-    editorial evidence, older tag-order fallback remains visibly uncalibrated.
+    source SHA, exact segment times, and previously reviewed event labels.
+    The compatible reviewed trio supplies the actual first clips; a HOLD
+    cannot silently fall back to the ranked list. Without editorial evidence,
+    older tag-order fallback remains visibly uncalibrated.
     """
     plans = {}
-    lookup = {(c['sha256'], round(c['start'], 3), round(c['end'], 3), c['tag']):c
+    lookup = {(c['sha256'], c['start'], c['end'], c['tag']): c
               for c in clips}
+    def rank_key(r):
+        return (r['sourceSha256'], r['inSeconds'], r['outSeconds'], r['event'])
+    opening_clips = {}
     if interest_ranking is not None:
         if (not isinstance(interest_ranking, dict) or
                 interest_ranking.get('schema') != 'hub-natural-interest-ranking-v1' or
@@ -179,10 +184,30 @@ def create_plans(clips, *, max_clips=4, interest_ranking=None):
             raise Hold('INTEREST_MODES_INCOMPLETE')
         for mode, ranked in rankings.items():
             for r in ranked:
-                key = (r['sourceSha256'], round(r['inSeconds'], 3),
-                       round(r['outSeconds'], 3), r['event'])
-                if key not in lookup:
+                if rank_key(r) not in lookup:
                     raise Hold('INTEREST_SCENE_SOURCE_OR_LABEL_MISMATCH')
+        hooks = interest_ranking.get('variantHooks')
+        if (not isinstance(hooks, dict) or
+                hooks.get('status') != 'CANDIDATES_FOR_HUMAN_REVIEW' or
+                hooks.get('searchStatus') != 'COMPATIBLE_TRIO' or
+                hooks.get('rendered') is not False or
+                hooks.get('publishingAllowed') is not False):
+            raise Hold('INTEREST_HOOKS_HOLD')
+        openings = hooks.get('openings')
+        if not isinstance(openings, dict) or set(openings) != set(PRESETS):
+            raise Hold('INTEREST_HOOKS_HOLD')
+        themes = {'A_challenge': {'capture'}, 'B_discovery': {'discovery'},
+                  'C_wildlife': {'observation', 'other_wildlife', 'closeup'}}
+        for name, hook in openings.items():
+            if (not isinstance(hook, dict) or hook not in rankings[name] or
+                    hook.get('event') not in themes[name]):
+                raise Hold('INTEREST_HOOKS_HOLD')
+            clip = lookup[rank_key(hook)]
+            if any(clip['sha256'] == prev['sha256'] and
+                   max(clip['start'], prev['start']) < min(clip['end'], prev['end'])
+                   for prev in opening_clips.values()):
+                raise Hold('INTEREST_HOOKS_HOLD')
+            opening_clips[name] = clip
     for name, preset in PRESETS.items():
         if interest_ranking is None:
             order = {tag: i for i, tag in enumerate(preset['priority'])}
@@ -191,17 +216,15 @@ def create_plans(clips, *, max_clips=4, interest_ranking=None):
             ranking_evidence = 'TAG_PRIORITY_FALLBACK_NO_MEASURED_INTEREST'
         else:
             eligible_events = set(preset['priority'])
-            chosen=[]
+            chosen = [opening_clips[name]]
             for r in interest_ranking['ranked'][name]:
+                if len(chosen) >= max_clips:
+                    break
                 if r['event'] not in eligible_events:
                     continue
-                key=(r['sourceSha256'], round(r['inSeconds'],3),
-                     round(r['outSeconds'],3),r['event'])
-                c=lookup[key]
+                c = lookup[rank_key(r)]
                 if c not in chosen:
                     chosen.append(c)
-                if len(chosen)>=max_clips:
-                    break
             if not chosen:
                 raise Hold('INTEREST_REVIEW_HAS_NO_RELEVANT_SCENES')
             ranking_evidence = 'HUMAN_REVIEWED_EDITORIAL_SCORE_NOT_VIRALITY_FORECAST'
