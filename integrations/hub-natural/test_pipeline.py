@@ -217,6 +217,39 @@ class HabuPipelineTests(unittest.TestCase):
             subject.render(self.sources,self.labels,dest,interest_file=path)
         self.assertFalse(dest.exists())
 
+    def test_short_source_audio_does_not_truncate_planned_video(self):
+        # An audio track can end long before its video. A valid/decodeable
+        # MP4 alone must not be mistaken for the requested scene.
+        source = self.sources / 'short-audio.mp4'
+        subprocess.run(['ffmpeg', '-hide_banner', '-y', '-v', 'error',
+                        '-f', 'lavfi', '-i', 'color=c=red:s=320x180:r=25:d=3',
+                        '-f', 'lavfi', '-i', 'sine=frequency=432:sample_rate=44100:duration=0.3',
+                        '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac',
+                        str(source)], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        try:
+            digest = subject.sha_file(source)
+            data = json.loads(self.labels.read_text())
+            data['clips'][0].update(file=source.name, sha256=digest, start=0, end=2)
+            labels = self.folder / 'short-audio-labels.json'
+            labels.write_text(json.dumps(data), encoding='utf8')
+            dest = self.folder / 'short-audio-output'
+            result = subject.render(self.sources, labels, dest)
+            for item in result['drafts'].values():
+                self.assertGreater(item['seconds'], 3.1)
+                self.assertEqual(item['durationQA'], 'PASS')
+                self.assertAlmostEqual(item['plannedSeconds'], 3.4, places=3)
+                self.assertEqual(item['fullDecode'], 'PASS')
+            self.assertEqual(subject.sha_file(source), digest)
+        finally:
+            source.unlink(missing_ok=True)
+
+    def test_decodable_but_truncated_video_fails_duration_qa(self):
+        # Use the existing three-second synthetic fixture as a deliberately
+        # shortened output for a five-second plan.
+        with self.assertRaisesRegex(subject.Hold, 'RENDER_DURATION_MISMATCH'):
+            subject.verify_render_duration(self.sources / 'a.mp4', 5, 1)
+        subject.verify_render_duration(self.sources / 'a.mp4', 3, 1)
+
     def test_real_mp4_three_versions_full_decode_source_unchanged(self):
         # Synthetic video, real FFmpeg codecs and actual output readback.
         result = subject.render(self.sources, self.labels, self.folder / 'output')
