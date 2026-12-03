@@ -86,6 +86,24 @@ def probe(path):
             'audio': any(s.get('codec_type') == 'audio' for s in data['streams'])}
 
 
+def verify_render_duration(path, expected_seconds, parts):
+    """Check video time, not just container duration or successful decoding.
+
+    Allow up to 120 ms per cut for frame rounding and encoder/concat timing.
+    This is technical duration QA only, not scene content or privacy proof.
+    """
+    data = json.loads(run(['ffprobe', '-v', 'error', '-select_streams', 'v:0',
+                           '-show_entries', 'stream=duration', '-of', 'json', str(path)]))
+    try:
+        actual = float(data['streams'][0]['duration'])
+    except (KeyError, IndexError, TypeError, ValueError) as exc:
+        raise Hold('RENDER_DURATION_UNKNOWN') from exc
+    if not (expected_seconds > 0 and actual > 0 and
+            abs(actual - expected_seconds) <= 0.12 * parts):
+        raise Hold('RENDER_DURATION_MISMATCH')
+    return actual
+
+
 def scan(root, out):
     root = Path(root).resolve(strict=True)
     out = Path(out).resolve()
@@ -326,7 +344,7 @@ def render_part(clip, *, output, intro, subtitle, font, logo, tempdir):
     args += ['-filter_complex', vf, '-map', '[v]', *audio_map,
              '-c:v', 'libx264', '-preset', 'ultrafast', '-threads', '2', '-crf', '26', '-r', '30',
              '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-ac', '2', '-ar', '44100',
-             '-af', 'aresample=async=1:first_pts=0', '-shortest', '-movflags', '+faststart', str(output)]
+             '-af', 'aresample=async=1:first_pts=0,apad', '-shortest', '-movflags', '+faststart', str(output)]
     run(args, timeout=220)
 
 
@@ -369,12 +387,15 @@ def render(root, label_file, out, *, logo_file=None, font=None, interest_file=No
                     path = Path(scratch) / f'part_{i:03}.mp4'
                     render_part(clip, output=path, intro=plan['intro'], subtitle=plan['subtitle'],
                                 font=font, logo=logo, tempdir=scratch)
+                    verify_render_duration(path, clip['end'] - clip['start'], 1)
                     paths.append(path)
                 concat = Path(scratch) / 'list.txt'
                 concat.write_text(''.join(f"file '{p}'\n" for p in paths), encoding='utf-8')
                 run(['ffmpeg', '-hide_banner', '-y', '-nostdin', '-v', 'error', '-f', 'concat', '-safe', '0',
                      '-i', str(concat), '-map_metadata', '-1', '-map_chapters', '-1',
                      '-c', 'copy', '-movflags', '+faststart', str(output)], timeout=180)
+            planned_seconds = sum(c['end'] - c['start'] for c in plan['clips'])
+            video_seconds = verify_render_duration(output, planned_seconds, len(plan['clips']))
             info = probe(output)
             if not (info['width'] == 720 and info['height'] == 1280 and info['audio']):
                 raise Hold(f'OUTPUT_STREAM_INVALID:{name}')
@@ -382,6 +403,8 @@ def render(root, label_file, out, *, logo_file=None, font=None, interest_file=No
                  '-f', 'null', '-'], timeout=220)
             receipts[name] = {'file': output.name, 'sha256': sha_file(output),
                               'seconds': round(info['duration'], 3), 'dimensions': [720, 1280],
+                              'plannedSeconds': round(planned_seconds, 3),
+                              'videoSeconds': round(video_seconds, 3), 'durationQA': 'PASS',
                               'parts': [{'sourceSha256': c['sha256'], 'inSeconds': c['start'],
                                          'outSeconds': c['end'], 'tag': c['tag']} for c in plan['clips']],
                               'fullDecode': 'PASS', 'privacyAndSafety': 'REVIEW_REQUIRED',
