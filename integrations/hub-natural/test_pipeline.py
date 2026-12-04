@@ -217,6 +217,24 @@ class HabuPipelineTests(unittest.TestCase):
             subject.render(self.sources,self.labels,dest,interest_file=path)
         self.assertFalse(dest.exists())
 
+    def test_padded_audio_cannot_extend_clip_or_concat_clock(self):
+        # Test actual part streams as well as the final video; AAC padding
+        # must not accumulate as a gap between independently rendered cuts.
+        clips = subject.validate_labels(self.sources, self.labels)
+        with tempfile.TemporaryDirectory() as scratch:
+            for i, clip in enumerate(clips):
+                part = Path(scratch) / f'part-{i}.mp4'
+                subject.render_part(clip, output=part, intro='test', subtitle='test',
+                                    font=subject.font_file(), logo=None, tempdir=scratch)
+                planned = clip['end'] - clip['start']
+                streams = json.loads(subprocess.check_output([
+                    'ffprobe', '-v', 'error', '-show_entries',
+                    'stream=codec_type,duration', '-of', 'json', str(part)
+                ]))['streams']
+                self.assertEqual({s['codec_type'] for s in streams}, {'video', 'audio'})
+                for stream in streams:
+                    self.assertAlmostEqual(float(stream['duration']), planned, delta=0.12)
+
     def test_short_source_audio_does_not_truncate_planned_video(self):
         # An audio track can end long before its video. A valid/decodeable
         # MP4 alone must not be mistaken for the requested scene.
