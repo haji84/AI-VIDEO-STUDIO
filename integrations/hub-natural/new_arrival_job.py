@@ -354,6 +354,19 @@ def _run_once_locked(client, folder_id, inbox, state, catalog, queue, *, max_byt
     result=sync_once(client,folder_id,inbox,state,**options)
     # `scan` checks source SHA and actual FFprobe data, and writes catalog atomically.
     assets=pipeline.scan(inbox,catalog)
+    # Scan can discover local files that were never imported from Drive.
+    # Re-read the committed receipts after sync (which may add new originals),
+    # and reject an unbound scan result BEFORE replacing the review queue.
+    # Check even duplicate scan rows: a stray same-SHA file must not become
+    # the canonical source merely because its filename sorts first.
+    current_receipts = _preflight_intake_state(state, folder_id, previous)
+    for asset in assets:
+        if 'hold' in asset:
+            continue
+        receipt = current_receipts.get(asset['sha256'])
+        if (receipt is None or receipt['local'] != asset['relative_name']
+                or receipt['bytes'] != asset['bytes']):
+            raise Hold('SCAN_SOURCE_WITHOUT_INTAKE_RECEIPT')
     # Queue is review-only; no external status may certify a scene.
     entries=[]; held=0; newly_queued=0
     for a in assets:
