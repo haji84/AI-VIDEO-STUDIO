@@ -69,6 +69,38 @@ class Tests(unittest.TestCase):
         after = json.loads(self.queue.read_text())
         self.assertEqual(after['assets'], json.loads(before)['assets'])
 
+    def test_untracked_local_video_cannot_poison_first_queue(self):
+        self.inbox.mkdir(parents=True, mode=0o700)
+        extra = self.inbox / 'untracked.mp4'
+        extra.write_bytes(self.bytes)
+        extra.chmod(0o600)
+        with self.assertRaisesRegex(Hold, 'SCAN_SOURCE_WITHOUT_INTAKE_RECEIPT'):
+            self.run_job()
+        self.assertFalse(self.queue.exists())
+        self.assertEqual(extra.read_bytes(), self.bytes)
+        self.assertEqual(self.client.calls, 1)
+        # Owner moves the untracked copy out of the managed INBOX.
+        extra.rename(Path(self.t.name) / 'preserved.mp4')
+        resumed = self.run_job()
+        self.assertEqual(resumed['newlyQueued'], 1)
+        self.assertEqual(resumed['queuePending'], 1)
+        self.assertEqual(self.client.calls, 1)
+        self.assertEqual(self.run_job()['newlyQueued'], 0)
+
+    def test_untracked_local_video_cannot_replace_existing_queue(self):
+        self.run_job()
+        before = self.queue.read_bytes()
+        extra = self.inbox / '000-untracked.mp4'
+        extra.write_bytes(self.bytes)
+        extra.chmod(0o600)
+        with self.assertRaisesRegex(Hold, 'SCAN_SOURCE_WITHOUT_INTAKE_RECEIPT'):
+            self.run_job()
+        self.assertEqual(self.queue.read_bytes(), before)
+        self.assertEqual(extra.read_bytes(), self.bytes)
+        extra.rename(Path(self.t.name) / 'preserved.mp4')
+        self.assertEqual(self.run_job()['newlyQueued'], 0)
+        self.assertEqual(self.client.calls, 1)
+
     def test_parallel_job_is_blocked_before_source_or_queue_changes(self):
         from drive_intake import _single_writer
         with _single_writer(self.queue):
