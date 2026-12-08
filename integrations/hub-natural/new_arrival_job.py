@@ -352,8 +352,8 @@ def _run_once_locked(client, folder_id, inbox, state, catalog, queue, *, max_byt
         client = DriveHTTP(oauth_token_from_env())
     options={"max_bytes":max_bytes} if max_bytes is not None else {}
     result=sync_once(client,folder_id,inbox,state,**options)
-    # `scan` checks source SHA and actual FFprobe data, and writes catalog atomically.
-    assets=pipeline.scan(inbox,catalog)
+    # Collect in memory: rejected rows must not replace the private catalog.
+    assets=pipeline.scan(inbox,catalog,persist=False)
     # Scan can discover local files that were never imported from Drive.
     # Re-read the committed receipts after sync (which may add new originals),
     # and reject an unbound scan result BEFORE replacing the review queue.
@@ -407,7 +407,9 @@ def _run_once_locked(client, folder_id, inbox, state, catalog, queue, *, max_byt
             'semanticRecognition':'NOT_PERFORMED',
             'draftGeneration':'NOT_RUN_NO_VERIFIED_SCENES',
             'publishing':'NOT_PERFORMED'}
-    # derived file is safe to overwrite, but never allow source or state overwrites
+    # Receipt and previous-queue validation passed. Publish derived files only now.
+    # Each is atomic individually; state/catalog/queue are not one transaction.
+    pipeline.write_catalog(inbox,catalog,assets)
     _atomic_json(queue,record)
     return {'status':record['status'],'newImports':result['imported'],
             'alreadyPresent':result['already_present'],'held':result['hold']+held,
