@@ -77,6 +77,7 @@ class Tests(unittest.TestCase):
         with self.assertRaisesRegex(Hold, 'SCAN_SOURCE_WITHOUT_INTAKE_RECEIPT'):
             self.run_job()
         self.assertFalse(self.queue.exists())
+        self.assertFalse(self.cat.exists())
         self.assertEqual(extra.read_bytes(), self.bytes)
         self.assertEqual(self.client.calls, 1)
         # Owner moves the untracked copy out of the managed INBOX.
@@ -84,18 +85,23 @@ class Tests(unittest.TestCase):
         resumed = self.run_job()
         self.assertEqual(resumed['newlyQueued'], 1)
         self.assertEqual(resumed['queuePending'], 1)
+        rows = json.loads(self.cat.read_text(encoding='utf-8'))['assets']
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]['sha256'], hashlib.sha256(self.bytes).hexdigest())
         self.assertEqual(self.client.calls, 1)
         self.assertEqual(self.run_job()['newlyQueued'], 0)
 
     def test_untracked_local_video_cannot_replace_existing_queue(self):
         self.run_job()
         before = self.queue.read_bytes()
+        before_catalog = self.cat.read_bytes()
         extra = self.inbox / '000-untracked.mp4'
         extra.write_bytes(self.bytes)
         extra.chmod(0o600)
         with self.assertRaisesRegex(Hold, 'SCAN_SOURCE_WITHOUT_INTAKE_RECEIPT'):
             self.run_job()
         self.assertEqual(self.queue.read_bytes(), before)
+        self.assertEqual(self.cat.read_bytes(), before_catalog)
         self.assertEqual(extra.read_bytes(), self.bytes)
         extra.rename(Path(self.t.name) / 'preserved.mp4')
         self.assertEqual(self.run_job()['newlyQueued'], 0)
@@ -355,10 +361,12 @@ print(json.dumps({"result": result, "downloads": client.downloads}))
         from unittest import mock
         self.run_job()
         before = self.queue.read_bytes()
+        before_catalog = self.cat.read_bytes()
         with mock.patch('new_arrival_job.pipeline.scan', return_value=[]):
             with self.assertRaisesRegex(Hold, 'PREVIOUS_QUEUED_SOURCE_NOT_VISIBLE'):
                 self.run_job()
         self.assertEqual(self.queue.read_bytes(), before)
+        self.assertEqual(self.cat.read_bytes(), before_catalog)
         self.assertEqual(self.client.calls, 1)
     def test_unqueued_imported_original_blocks_drive_after_prequeue_crash(self):
         """An intake receipt may exist while queue commit is still pending."""

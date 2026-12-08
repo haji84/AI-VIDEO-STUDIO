@@ -104,7 +104,8 @@ def verify_render_duration(path, expected_seconds, parts):
     return actual
 
 
-def scan(root, out):
+def scan(root, out, *, persist=True):
+    """Collect scan rows; optionally defer publishing the derived catalog."""
     root = Path(root).resolve(strict=True)
     out = Path(out).resolve()
     # A mistaken --out pointing at an original .mp4 must never replace footage.
@@ -127,6 +128,17 @@ def scan(root, out):
         if 'sha256' in item:
             item['duplicate_of'] = known.get(item['sha256'])
             known.setdefault(item['sha256'], item['relative_name'])
+    if persist:
+        write_catalog(root, out, results)
+    return results
+
+
+def write_catalog(root, out, results):
+    """Atomically publish already collected rows outside the source tree."""
+    root = Path(root).resolve(strict=True)
+    out = Path(out).resolve()
+    if out == root or out.is_relative_to(root):
+        raise Hold('CATALOG_MUST_BE_OUTSIDE_ORIGINALS')
     out.parent.mkdir(parents=True, exist_ok=True)
     temp_path = None
     try:
@@ -142,7 +154,6 @@ def scan(root, out):
     finally:
         if temp_path is not None:
             temp_path.unlink(missing_ok=True)
-    return results
 
 
 def validate_labels(root, labels):
