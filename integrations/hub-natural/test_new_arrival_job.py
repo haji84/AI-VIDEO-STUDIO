@@ -146,12 +146,13 @@ class Tests(unittest.TestCase):
 
 
     def test_independent_process_hard_crash_then_new_arrival_then_idempotent_replay(self):
-        """Four separate worker processes and two actual FFmpeg-made synthetic MP4s.
+        """Five separate worker processes and two actual FFmpeg-made synthetic MP4s.
 
         Process 1 dies after committing the first media file but before state.
         Process 2 independently reattaches media without downloading it.
-        Process 3 sees a second incoming video and downloads only that one.
-        Process 4 reruns with both files and downloads neither. No OAuth/post.
+        Process 3 dies after committing the new catalog but before queue publication.
+        Process 4 recovers the second pending item without downloading again.
+        Process 5 reruns with both files and downloads neither. No OAuth/post.
         """
         import sys
         second = Path(self.t.name) / 'second_synthetic.mp4'
@@ -167,6 +168,7 @@ class Tests(unittest.TestCase):
 import contextlib, hashlib, io, json, os, sys
 from pathlib import Path
 import drive_intake
+import new_arrival_job
 from new_arrival_job import run_once
 from test_new_arrival_job import FOLDER
 
@@ -179,7 +181,7 @@ state = root / "private" / "state.json"
 catalog = root / "private" / "catalog.json"
 queue = root / "private" / "queue.json"
 entries = [("syntheticFile00000001", media1)]
-if stage in ("arrival", "repeat"):
+if stage in ("die_catalog", "arrival", "repeat"):
     entries.append(("syntheticFile00000002", media2))
 
 class DiskDrive:
@@ -201,7 +203,7 @@ class DiskDrive:
     def file_metadata(self, file_id):
         return dict(self.meta[file_id])
     def media(self, file_id):
-        if stage == "recover" or (stage in ("arrival", "repeat") and file_id == "syntheticFile00000001"):
+        if stage in ("recover", "arrival", "repeat") or (stage == "die_catalog" and file_id == "syntheticFile00000001"):
             raise AssertionError("PREVIOUS_MEDIA_WAS_DOWNLOADED_AGAIN")
         self.downloads.append(file_id)
         return contextlib.closing(io.BytesIO(self.data[file_id]))
@@ -214,6 +216,14 @@ if stage == "die":
             os._exit(39)
         return original(path, value)
     drive_intake._atomic_json = hard_exit_after_media_rename
+if stage == "die_catalog":
+    original_queue_write = new_arrival_job._atomic_json
+    def hard_exit_before_queue(path, value):
+        if Path(path) == queue:
+            assert client.downloads == ["syntheticFile00000002"]
+            os._exit(40)
+        return original_queue_write(path, value)
+    new_arrival_job._atomic_json = hard_exit_before_queue
 result = run_once(client, FOLDER, inbox, state, catalog, queue)
 print(json.dumps({"result": result, "downloads": client.downloads}))
 '''
@@ -238,11 +248,24 @@ print(json.dumps({"result": result, "downloads": client.downloads}))
         self.assertEqual(first['result']['newImports'], 1)
         self.assertEqual(first['result']['newlyQueued'], 1)
 
+        old_queue = self.queue.read_bytes()
+        crashed_after_catalog = invoke('die_catalog')
+        self.assertEqual(crashed_after_catalog.returncode, 40, crashed_after_catalog.stderr)
+        self.assertEqual(self.queue.read_bytes(), old_queue)
+        self.assertEqual(len(json.loads(self.state.read_text())['assets']), 2)
+        catalog_rows = json.loads(self.cat.read_text())['assets']
+        self.assertEqual({row['sha256'] for row in catalog_rows}, {
+            hashlib.sha256(source1.read_bytes()).hexdigest(),
+            hashlib.sha256(second.read_bytes()).hexdigest(),
+        })
+        self.assertEqual(len(catalog_rows), 2)
+        self.assertEqual(len(list(self.inbox.glob('owner_*.mp4'))), 2)
+
         arrived = invoke('arrival')
         self.assertEqual(arrived.returncode, 0, arrived.stderr)
         second_run = json.loads(arrived.stdout)
-        self.assertEqual(second_run['downloads'], ['syntheticFile00000002'])
-        self.assertEqual(second_run['result']['newImports'], 1)
+        self.assertEqual(second_run['downloads'], [])
+        self.assertEqual(second_run['result']['newImports'], 0)
         self.assertEqual(second_run['result']['newlyQueued'], 1)
         self.assertEqual(second_run['result']['queuePending'], 2)
 
