@@ -107,6 +107,30 @@ class TestDriveIntake(unittest.TestCase):
         self.assertEqual(r["unsupported"], 1)
         self.assertEqual(d.downloads, 0)
 
+    def test_unsupported_video_holds_without_download_and_replay_stays_held(self):
+        original = b"synthetic-supported-video"
+        unsupported = b"synthetic-webm"
+        image = b"synthetic-image"
+        d = FakeDrive([
+            (fixture("sampleVID123456789", original), original),
+            (fixture("webmVideo123456789", unsupported, mime="video/webm"), unsupported),
+            (fixture("imageFile123456789", image, mime="image/jpeg"), image),
+        ])
+        first = self.sync(d)
+        self.assertEqual(first, {"imported": 1, "already_present": 0,
+                                 "duplicate": 0, "unsupported": 1, "hold": 1})
+        self.assertEqual(d.downloads, 1)
+        saved = json.loads(self.state.read_text())
+        self.assertEqual(saved["holdReasons"], {"UNSUPPORTED_VIDEO_MIME": 1})
+        self.assertEqual(set(saved["assets"]), {"sampleVID123456789"})
+        self.assertEqual(next(self.inbox.glob("owner_*.mp4")).read_bytes(), original)
+        again = self.sync(d)
+        self.assertEqual(again, {"imported": 0, "already_present": 1,
+                                 "duplicate": 0, "unsupported": 1, "hold": 1})
+        self.assertEqual(d.downloads, 1)
+        self.assertEqual(json.loads(self.state.read_text())["holdReasons"],
+                         {"UNSUPPORTED_VIDEO_MIME": 1})
+
     def test_oversized_no_download(self):
         d = FakeDrive([(fixture("sampleVID123456789", b"too-big"), b"too-big")])
         r = self.sync(d, max_bytes=2)
