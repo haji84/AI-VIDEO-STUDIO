@@ -305,8 +305,16 @@ def sync_once(client, folder_id, inbox, state_path, *, max_bytes=DEFAULT_MAX_BYT
             if file_id in seen:
                 raise Hold("DRIVE_DUPLICATE_ID_IN_PAGE")
             seen.add(file_id)
-            if raw.get("mimeType") not in MIME_TO_EXT:
-                counts["unsupported"] += 1
+            mime = raw.get("mimeType")
+            if mime not in MIME_TO_EXT:
+                # A declared video must not silently disappear from the intake
+                # result. Non-video entries remain ordinary unsupported items.
+                if isinstance(mime, str) and mime.startswith("video/"):
+                    counts["hold"] += 1
+                    reason = "UNSUPPORTED_VIDEO_MIME"
+                    reasons[reason] = reasons.get(reason, 0) + 1
+                else:
+                    counts["unsupported"] += 1
                 continue
             try:
                 f = _parsed_video(raw)
