@@ -131,6 +131,47 @@ class TestDriveIntake(unittest.TestCase):
         self.assertEqual(json.loads(self.state.read_text())["holdReasons"],
                          {"UNSUPPORTED_VIDEO_MIME": 1})
 
+    def test_recorded_ids_missing_from_listing_hold_and_recover_without_download(self):
+        original = b"synthetic-retained-video"
+        first = fixture("sampleVID123456789", original)
+        second = fixture("secondVID123456789", original)
+        d = FakeDrive([(first, original), (second, original)])
+        self.assertEqual(self.sync(d)["duplicate"], 1)
+        before = json.loads(self.state.read_text())["assets"]
+        d.files = []
+        result = self.sync(d)
+        self.assertEqual(result["hold"], 2)
+        saved = json.loads(self.state.read_text())
+        self.assertEqual(saved["holdReasons"], {"IMPORTED_SOURCE_NOT_VISIBLE": 2})
+        self.assertEqual(saved["assets"], before)
+        self.assertEqual(next(self.inbox.glob("owner_*.mp4")).read_bytes(), original)
+        self.assertEqual(d.downloads, 2)
+        d.files = [(first, original), (second, original)]
+        again = self.sync(d)
+        self.assertEqual((again["hold"], again["already_present"], again["duplicate"]), (0, 1, 1))
+        self.assertEqual(d.downloads, 2)
+        self.assertEqual(json.loads(self.state.read_text())["holdReasons"], {})
+
+    def test_recorded_video_changed_mime_is_not_silently_skipped(self):
+        original = b"synthetic-retained-video"
+        f = fixture("sampleVID123456789", original)
+        d = FakeDrive([(f, original)])
+        self.sync(d)
+        before = json.loads(self.state.read_text())["assets"]
+        for mime in ("image/jpeg", "video/webm", "video/quicktime", None):
+            with self.subTest(mime=mime):
+                d.files = [({**f, "mimeType": mime}, original)]
+                result = self.sync(d)
+                self.assertEqual((result["hold"], result["unsupported"], result["imported"]), (1, 0, 0))
+                saved = json.loads(self.state.read_text())
+                self.assertEqual(saved["holdReasons"], {"IMPORTED_ORIGINAL_CHANGED": 1})
+                self.assertEqual(saved["assets"], before)
+                self.assertEqual(next(self.inbox.glob("owner_*.mp4")).read_bytes(), original)
+                self.assertEqual(d.downloads, 1)
+        d.files = [(f, original)]
+        self.assertEqual(self.sync(d)["already_present"], 1)
+        self.assertEqual(d.downloads, 1)
+
     def test_oversized_no_download(self):
         d = FakeDrive([(fixture("sampleVID123456789", b"too-big"), b"too-big")])
         r = self.sync(d, max_bytes=2)
