@@ -306,6 +306,12 @@ def sync_once(client, folder_id, inbox, state_path, *, max_bytes=DEFAULT_MAX_BYT
                 raise Hold("DRIVE_DUPLICATE_ID_IN_PAGE")
             seen.add(file_id)
             mime = raw.get("mimeType")
+            if file_id in assets and assets[file_id].get("mimeType") != mime:
+                # A known video must not become an ordinary ignored entry.
+                counts["hold"] += 1
+                reason = "IMPORTED_ORIGINAL_CHANGED"
+                reasons[reason] = reasons.get(reason, 0) + 1
+                continue
             if mime not in MIME_TO_EXT:
                 # A declared video must not silently disappear from the intake
                 # result. Non-video entries remain ordinary unsupported items.
@@ -401,6 +407,14 @@ def sync_once(client, folder_id, inbox, state_path, *, max_bytes=DEFAULT_MAX_BYT
                 counts["hold"] += 1
                 reason = str(exc).split(':')[0]
                 reasons[reason] = reasons.get(reason, 0) + 1
+        # list_files returns a complete, non-trashed folder listing or raises.
+        # A previously recorded ID that disappears may have been moved,
+        # trashed, or become invisible to this OAuth grant. Preserve the
+        # receipt and local original; never assume that absence is deletion.
+        missing = set(assets) - seen
+        if missing:
+            counts["hold"] += len(missing)
+            reasons["IMPORTED_SOURCE_NOT_VISIBLE"] = len(missing)
         state["holdReasons"] = reasons
         state["lastSuccessfulCheckUnix"] = int(time.time())
         state["summary"] = counts
