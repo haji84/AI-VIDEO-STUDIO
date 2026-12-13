@@ -7,6 +7,36 @@ Production release: **NO**.
 Public video-editing product deployment: **NO**. A static, public GitHub Pages **device diagnostic page only** is deployed from the separate `gh-pages` branch; no source-media upload is implemented.
 Subscription / billing: deferred.
 
+## iPhone submission follow-up
+
+00:43 JST. A second authenticated request for material 1 appeared after the
+owner reported sending the phone message. Both the Site and the Mac recorded
+failure, with no new native project. Initial recovery estimate 5–15 minutes
+for diagnosis, correction, receiver retry and native validation. Preserve the
+first receipt and confirm the actual source start, sound and native project.
+
+**Receipt and actual recovery, December 14.** Owner reported sending from
+iPhone. The matching new receipt was accepted at 00:42:24 JST and failed on
+the Mac by 00:42:51, before any model chat call or FCPXML output. The older
+receiver discarded both the reason and the finished instruction, so the
+historical error and the plugin's exact paraphrase cannot be recovered.
+The planner treated the demonstrated Japanese opening-trim phrasing as a scene
+request; the installed correction at `424825f` now resolves the unambiguous
+example to one exact cut at source time zero. Added local failure categories
+without recording prompt text. The repaired acceptance was a distinct
+authenticated request submitted from this session with the suggested wording.
+The background Mac receiver reported done and produced one native library
+project. Explicit source 1, starting frame 0, all 96 frames at 24 fps,
+original sound, DTD validation and real Final Cut Pro playback were verified.
+A local matching H.264 MP4 decoded end to end with stereo audio (−26.5 dB peak).
+Physical phone ingress and corrected native delivery have independent receipts;
+a second physical phone send was not required of the owner or observed.
+Pinned artifacts and receipts are in the private evidence directory. Mac
+regression passed 142 with 11 skips in 13.57s. First recovery at 00:47 JST,
+native playback verification at approximately 00:50. No paid service used.
+Full token count unavailable. Historical product milestones below describe
+their state at their recorded times.
+
 ## Owner-private ChatGPT and iPhone editing requests
 
 December 14, 00:22 JST. Owner authorized a private plugin that temporarily
