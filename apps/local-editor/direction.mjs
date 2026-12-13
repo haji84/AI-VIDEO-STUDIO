@@ -153,9 +153,9 @@ function checkRequestedEdits(shots, constraints, fps) {
 }
 
 export async function requestComposition(direction, sheet, sources, observations, correction='', constraints=directionConstraints(direction)) {
-  const catalog = sources.map((source, i) => ({
-    video:i+1, duration:sheet.samples.find(s => s.source===i+1).duration,
-    frames:sheet.samples.filter(s => s.source===i+1).map(s => [s.id,Number(s.at.toFixed(2))])
+  const catalog = [...new Set(sheet.samples.map(s => s.source))].map(video => ({
+    video, duration:sheet.samples.find(s => s.source===video).duration,
+    frames:sheet.samples.filter(s => s.source===video).map(s => [s.id,Number(s.at.toFixed(2))])
   }));
   const prompt = JSON.stringify({素材一覧:catalog, コマの観察記録:observations,
     編集指示:direction, 明示条件:constraints, ...(correction ? {修正点:correction} : {})});
@@ -280,12 +280,24 @@ export function compileComposition(project, sources, samples, draft, constraints
   return {edited, shots, title:edited.name, durationSec:cursor/fps};
 }
 
-export async function directEdit({project, registry, direction}) {
+export function selectedVideos(sources, sourceIds) {
+  if (sourceIds === undefined) return sources;
+  if (!Array.isArray(sourceIds) || !sourceIds.length || sourceIds.length > 24 ||
+      new Set(sourceIds).size !== sourceIds.length) throw new Error('使用する動画を1〜24本指定してください。');
+  const selected = sources.filter(s => sourceIds.includes(s.assetId));
+  if (selected.length !== sourceIds.length) throw new Error('指定された動画がプロジェクトにありません。');
+  return selected;
+}
+
+export async function directEdit({project, registry, direction, sourceIds}) {
   direction = checkDirection(direction);
   const sources = project.sourceRefs.filter(s => s.mediaKind === 'video');
-  if (!sources.length || sources.length > 24) throw new Error('構成に使う動画を1〜24本追加してください。');
-  const sheet = await prepareFrames(sources.map(s => ({path:registry.get(s.assetId).path, durationSec:s.durationSec})));
+  const selected = selectedVideos(sources, sourceIds);
+  if (!selected.length || selected.length > 24) throw new Error('構成に使う動画を1〜24本追加してください。');
+  const sheet = await prepareFrames(selected.map(s => ({path:registry.get(s.assetId).path, durationSec:s.durationSec})));
   const observations = await describeFrames(sheet);
+  // The thumbnails use per-sheet numbers. The planner and timeline use the project's video numbers.
+  for (const sample of sheet.samples) sample.source = sources.indexOf(selected[sample.source-1]) + 1;
   const constraints = productionConstraints(direction, sheet);
   let correction = '';
   for (let attempt = 0; attempt < 2; attempt++) {

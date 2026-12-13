@@ -55,3 +55,17 @@ test('open briefs get a short feasible budget and grounded shots use the actual 
   assert.throws(()=>checkDirection('BGMを追加して'),/追加音源/);
   assert.equal(checkDirection('BGMなしでまとめて'),'BGMなしでまとめて');
 });
+
+test('source selection rejects stale IDs and keeps project numbering for a subset', async () => {
+  const {selectedVideos} = await import('./direction.mjs');
+  const other = {...source,assetId:'asset_'+'b'.repeat(32),sha256:'b'.repeat(64)};
+  const refs=[source,other];
+  assert.deepEqual(selectedVideos(refs,[other.assetId]),[other]);
+  assert.throws(()=>selectedVideos(refs,[]));
+  assert.throws(()=>selectedVideos(refs,[other.assetId,other.assetId]));
+  assert.throws(()=>selectedVideos(refs,['unknown']));
+  const restricted=createProject({projectId:'project_test',sourceRefs:refs});
+  const result=compileComposition(restricted,refs,samples.map(s=>({...s,source:2})),draft,directionConstraints('素材2を使用'));
+  assert.ok(result.edited.timeline.every(c=>c.sourceId===other.assetId));
+  assert.ok(result.shots.every(s=>s.source===2));
+});

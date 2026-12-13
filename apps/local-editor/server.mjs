@@ -257,7 +257,7 @@ export async function startServer({workspace,port=8765,previewOptions={},googleP
   function state(){
     const run=photosAutomation?.projectKey===photosProjectKey()?photosAutomation:undefined;
     const googleState={...googlePhotos.state(photosProjectKey()),...(run?{status:run.status,error:run.error}:{})};
-    return {finalCutAvailable:process.platform==='darwin',session:JSON.parse(session.serialize()),sources:session.current.sourceRefs.map(s=>({assetId:s.assetId,label:registry.get(s.assetId).label,mediaKind:s.mediaKind})),pendingImports:pendingImports.views(),resumableImport:resumableImport.view(),googlePhotos:googleState,
+    return {directionSourceSelection:1,finalCutAvailable:process.platform==='darwin',session:JSON.parse(session.serialize()),sources:session.current.sourceRefs.map(s=>({assetId:s.assetId,label:registry.get(s.assetId).label,mediaKind:s.mediaKind})),pendingImports:pendingImports.views(),resumableImport:resumableImport.view(),googlePhotos:googleState,
       ...(run?.report?{googleImport:run.report}:{}),job,sync:syncManager.state(),firstCut:firstCutManager.state(),preview:previewManager.state()};
   }
   async function transaction(change){const previous=session.serialize();try{await change();await persist();}catch(e){session=EditSession.open(previous);throw e;}}
@@ -354,8 +354,9 @@ export async function startServer({workspace,port=8765,previewOptions={},googleP
         if(req.headers['x-aivs-revision']!==String(session.current.revision))fail('REVISION_CONFLICT: 別の画面で更新されています',409);
         if(path==='/api/direction'){
           if(process.platform!=='darwin')fail('指示からのFinal Cut Pro編集はMacで利用できます。');
-          const {direction}=await jsonBody(req);
-          const composition=await directEdit({project:session.current,registry,direction});
+          const {direction,sourceIds,projectId}=await jsonBody(req);
+          if(sourceIds!==undefined && projectId!==session.current.projectId)fail('編集中のプロジェクトが変わりました。',409);
+          const composition=await directEdit({project:session.current,registry,direction,sourceIds});
           const result=await openInFinalCut({project:composition.edited,registry,folder,mode:'saved',probe});
           send(res,200,{...result, title:composition.title, shots:composition.shots});return;
         }
