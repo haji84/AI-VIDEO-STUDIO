@@ -152,6 +152,19 @@ Google Photos import button was used. The system browser is Safari.
 Resume when the OAuth callback arrives and the owner completes the Picker.
 Live intake, editing and playback are pending that selection.
 
+The owner then completed live selection. The Mac imported one video and
+verified the stored source SHA-256. The editor played the source, sought to
+its midpoint and near its end, saved a six-second captioned edit, and rendered
+a H.264/AAC MP4. Chrome finished all 144 frames; full output decode and
+restart playback passed. The measured render took 22.1 seconds. Per-file
+receipts and the timed transfer trace are private, alongside candidate.json.
+The earlier header timeout recurred twice on the large file. A TLS fixture
+confirmed the baseline timed out at 301.5s and the updated transport received
+delayed bytes at 310.1s. No dependency or billing change. The accepted native
+launcher environment had 128 passes and 11 platform skips; a separate invocation
+using the system media tools failed the true-peak calibration case. Current
+source and next external selection are recorded in PROJECT_STATE.md.
+
 
 ## Windows runner checkpoint — 2026-11-24 JST
 

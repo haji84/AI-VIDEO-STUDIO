@@ -9,32 +9,30 @@ Subscription / billing: deferred.
 
 ## Issue #67 — Google Photos direct intake (2026-12-13 JST)
 
-**Awaiting owner sign-in and real video selection on the MacBook.**
-The owner confirmed Google's user-data policy and authorized the Mac desktop
-OAuth client. The existing Cloud project has the Photos Picker API enabled.
-The app is in Testing with exactly one test user, verified in Google Auth Platform.
-The Mac launcher loaded the locally stored owner-readable desktop JSON (0600)
-and the editor reported READY. No live video has been imported yet.
-Added bounded transient retries (including interrupted response bodies), item/byte
-progress, content deduplication retaining separate video/audio roles, local photo
-storage under `photos`, and private official Picker-link handoff to a phone.
-Video download is Google's high-quality transcode; original bytes are not promised.
-Photo download excludes location metadata. Originals are never modified.
-Targeted 18 cases pass. Full editor regression: 127 pass, 11 platform skips,
-zero failures. Mac Chrome fixture acceptance passed import, reviewed
-first cut, captioned H.264/AAC export, full decode/playback and restart SHA readback.
-These are synthetic Google responses, not live account evidence. Windows and
-phone physical acceptance for this candidate are NOT_RUN. Independent review
-is deferred: installed admission repeatedly returned zero children due to memory.
-Everyday launcher is running at loopback port 8765, using the existing home data
-folder; an orphaned lock was preserved as a backup after confirming no editor
-process. No new network exposure, billing, account, deployment or background job.
-Next, the owner signs in and selects authorized footage in Google Photos.
-Verify the local import, edit, export and playback on the pinned editor
-`4815119a1d79305e414c055f049082b5bec49ab3`, then continue the remaining Issue #67 checks.
-Private local logs/source hashes: sibling `AI-VIDEO-STUDIO-macOS-evidence/2026-12-13/issue67`.
-Candidate source manifest SHA256:
-`9d0e1ae1b9ec54defdda973b4b1d51af20c6d287b9d1aa433e87aec08b9d0c5f`.
+**MacBook live single-video import, edit, export and playback passed.** The
+owner completed Google's official Picker. The app saved one full-size video
+directly to its local workspace, displayed it in Chrome, and preserved its
+source hash through editing. A six-second captioned edit exported with source
+audio. Whole-file decode and end-to-end browser playback passed. The local
+evidence directory records exact input/output hashes and duration.
+
+Live intake ran on the source from `4815119a1d79305e414c055f049082b5bec49ab3`.
+The first two attempts had no media bytes before retry; the third succeeded.
+The running Mac app now uses `86e9325bbf7d6a95888b08684fa28912e20e901d`.
+A controlled 310-second TLS delay reproduced the earlier fetch header timeout
+and verified the new bounded HTTPS media transfer keeps the same request alive.
+Mac regression with the launcher's Python and media tools: 128 passed, 11
+platform skips. The Chrome fixture passed. The restored real edit/export
+remained playable after the patched launcher restarted. Auto first-cut analysis
+supports sources up to 20 minutes; this longer source was edited on the timeline.
+Google Auth is in Testing with one owner and a local desktop credential (0600).
+
+Next signal: owner confirms a short video and a photo in the new live Picker
+on the patched server. Verify multiple download and repeat-selection dedup.
+Phone selection and a physical Windows run on this candidate are outstanding.
+Project preflight currently admits zero children; independent review is pending.
+Private media, identifying filenames and access credentials stay outside Git.
+Private measurements and receipts: sibling `AI-VIDEO-STUDIO-macOS-evidence/2026-12-13/issue67`.
 
 ## Local video upload continuation (2026-11-27 JST)
 
