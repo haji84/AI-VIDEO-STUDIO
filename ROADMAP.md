@@ -2,6 +2,7 @@
 
 Evaluation is based on verified, usable product requirements, not number of commits / PRs / AI calls.
 
+- [x] Find source-grounded highlights from local visual and audio changes and edit the chosen scenes in Final Cut Pro. [Real Mac verification](PROJECT_STATE.md#highlight-discovery-on-the-mac-december-14)
 - [x] Use Japanese purpose requests to create and compare SNS, attention-led shorts and chronological instructional edits on the Mac. [Native project and playback verification](PROJECT_STATE.md#purpose-based-editing-on-the-mac-december-14)
 - [x] Start Japanese-directed editing from Finder and pass selected text via a macOS Service. [Mac entry-point checks](PROJECT_STATE.md#mac-and-chatgpt-entry-points)
 - [x] Mac local editor turns Japanese directions and sampled footage into an
