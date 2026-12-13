@@ -1,5 +1,7 @@
 import {createHash, randomBytes, timingSafeEqual} from 'node:crypto';
 import {open} from 'node:fs/promises';
+import {get as getHttps} from 'node:https';
+import {Readable} from 'node:stream';
 import {setTimeout as delay} from 'node:timers/promises';
 
 const scope = 'https://www.googleapis.com/auth/photospicker.mediaitems.readonly';
@@ -71,7 +73,26 @@ async function discard(response) {
   await response.body?.cancel().catch(() => {});
 }
 
-export async function createGooglePhotosImport({clientFile, client, request = fetch, openExternal, retryDelayMs = 1000} = {}) {
+// Google can prepare a video before sending headers. Keep one bounded GET alive
+// under the transfer signal instead of fetch's separate five-minute header timer.
+function requestMediaBytes(url, {headers, signal}) {
+  return new Promise((resolve, reject) => {
+    const req = getHttps(url, {headers, signal, agent: false}, response => {
+      response.setTimeout(5 * 60_000, () => response.destroy(new Error('Google media transfer stalled')));
+      const receivedHeaders = new Headers();
+      for (let i = 0; i < response.rawHeaders.length; i += 2) {
+        receivedHeaders.append(response.rawHeaders[i], response.rawHeaders[i + 1]);
+      }
+      resolve({status: response.statusCode, headers: receivedHeaders, body: Readable.toWeb(response)});
+    });
+    req.once('error', reject);
+  });
+}
+
+export async function createGooglePhotosImport({
+  clientFile, client, request = fetch, mediaRequest = request === fetch ? requestMediaBytes : request,
+  openExternal, retryDelayMs = 1000,
+} = {}) {
   let credentials = client;
   let setup = 'SETUP_REQUIRED';
   if (client === undefined && clientFile) {
@@ -236,11 +257,12 @@ export async function createGooglePhotosImport({clientFile, client, request = fe
     if (!mediaHost.test(base.hostname)) fail('Google フォトの動画の取得先を確認できませんでした。', 502);
     base.pathname += kind === 'photo' ? '=d' : '=dv';
     let url = base;
-    const signal = signalFor(entry, videoTimeoutMs);
+    const remaining = Math.max(1, entry.expiresAt - Date.now());
+    const signal = signalFor(entry, Math.min(videoTimeoutMs, remaining));
     for (let redirects = 0; redirects <= 4; redirects++) {
       const headers = {'Accept-Encoding': 'identity', ...(url.origin === base.origin ? authHeader(entry) : {})};
       let response;
-      try { response = await request(url, {headers, signal, redirect: 'manual'}); }
+      try { response = await mediaRequest(url, {headers, signal, redirect: 'manual'}); }
       catch { throw Object.assign(new Error('Google フォトに接続できませんでした。再試行してください。'),{status:502,retryable:true}); }
       try {
         if (redirectStatuses.has(response.status)) {

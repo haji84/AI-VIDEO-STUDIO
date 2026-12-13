@@ -77,3 +77,28 @@ test('an interrupted network body can retry without treating local save failures
  const failed=await local.importSelection('p',async()=>{throw new Error('disk full');});
  assert.equal(localTries,1);assert.equal(failed.failed,1);
 });
+
+test('media transport receives only validated download hops and its own cancellation signal', async () => {
+  const requests = [];
+  const app = await picker([video('one')], () => assert.fail('API transport used for video bytes'), {
+    mediaRequest: async (url, {headers, signal}) => {
+      requests.push({host: url.hostname, hasAuth: Boolean(headers.Authorization), signal});
+      if (requests.length === 1) {
+        return new Response(null, {status: 302, headers: {Location: 'https://video-downloads.googleusercontent.com/test'}});
+      }
+      return new Response(new Uint8Array([1]), {headers: {'Content-Type': 'video/mp4'}});
+    },
+  });
+  const result = await app.importSelection('p', async ({body}) => {
+    let bytes = 0;
+    for await (const chunk of body) bytes += chunk.length;
+    assert.equal(bytes, 1);
+    return 'imported';
+  });
+  assert.equal(result.imported, 1);
+  assert.deepEqual(requests.map(({host, hasAuth}) => [host, hasAuth]), [
+    ['lh3.googleusercontent.com', true], ['video-downloads.googleusercontent.com', false],
+  ]);
+  assert.ok(requests[0].signal instanceof AbortSignal);
+  assert.equal(requests[0].signal, requests[1].signal);
+});
