@@ -15,7 +15,7 @@ export function highlightIntent(direction, profile) {
 export function requestedHighlightCount(text) {
   if (highlightIntent(text)!=='requested') return;
   const item=String.raw`([0-9]+|一|二|三|四|五|六|七|八|九|十)\s*(?:つ|ヶ所|か所|箇所|シーン|場面|個)(?!目)`;
-  const count=text.match(new RegExp('(?:'+words.source+')'+String.raw`(?:の(?:場面|部分))?\s*(?:を|は|が)?\s*`+item,'u'));
+  const count=text.match(new RegExp('(?:'+words.source+')'+String.raw`(?:の?(?:シーン|場面|ところ|部分|瞬間|場所))?\s*(?:を|は|が)?\s*`+item,'u'));
   const first=text.match(new RegExp(item+String.raw`(?:の)?\s*(?:見どころ|ハイライト|名場面|見せ場)`,'u'));
   const token=first?.[1] ?? count?.[1];
   if (!token) return;

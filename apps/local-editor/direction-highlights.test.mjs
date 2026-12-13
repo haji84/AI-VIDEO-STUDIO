@@ -15,7 +15,7 @@ test('recognizes requests in ordinary Japanese and respects explicit opt-outs an
     assert.equal(highlightIntent(brief),'requested');
     assert.ok(simplePurposeDirection(brief,highlightProfile));
   }
-  for (const text of ['見どころを2つ選んで','２箇所の見どころを探して','ハイライトを二つ見つけて'])
+  for (const text of ['見どころを2つ選んで','２箇所の見どころを探して','ハイライトを二つ見つけて','素材1の面白いシーンを2箇所選んで'])
     assert.equal(directionConstraints(text).count,2,text);
   assert.equal(directionConstraints('字幕「見どころを2つ」を表示').count,undefined);
   assert.ok(simplePurposeDirection('動画内から見どころを見つけて',highlightProfile));
