@@ -42,6 +42,25 @@ The signed installed app cold-started, and its 143 passing / 11 skipped tests
 include rejection of an interior source frame for a specified opening cut.
 Await the next physical phone receipt to verify its frame range on the Mac.
 
+01:07 JST: the next phone submission received a new queue ID, and the Mac
+rejected the edit before producing XML. The standalone range was still being
+sent through a language model for an ordinary one-cut trim. Published the
+additive owner-private Site version `e9d5e8c1aead916024f6c02dd318a78fd3560cd1`
+and installed the corresponding native editor and receiver at `f2adc0c`.
+A dedicated tool carries the source number, start and end seconds as numbers.
+The queue erases the timing data with the direction on completion. Legacy
+queued edits remain readable. For plain ranges, Mac tests with actual media
+and an unavailable model verify precise cuts and original gain. Confirm the
+new tool once using a separate verifier ID before asking for a phone send.
+
+01:10 JST. Fresh authenticated client discovered the published structured
+trim tool and created a distinct verification receipt. Actual installed Mac
+receiver and Final Cut Pro created exactly one project for material 1 with
+source in-point 0, duration 96/24 s, source gain 0 dB, no additional tracks.
+Apple DTD validation and real-source AV decoding passed. The v4 suite has
+144 passes, 11 skips, zero failures. The separate physical phone check uses a
+fresh receipt, and the verifier ID is excluded from that check.
+
 ## iPhone submission follow-up
 
 00:43 JST. A second authenticated request for material 1 appeared after the
