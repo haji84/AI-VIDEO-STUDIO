@@ -9,10 +9,12 @@ Subscription / billing: deferred.
 
 ## Issue #67 — Google Photos direct intake (2026-12-13 JST)
 
-**IMPLEMENTING; live account acceptance blocked by owner policy consent.**
-Reuse Draft #51; no new PR or main merge. Existing Photos API is enabled, but
-Auth registration remains at the user-data-policy agreement. Mac Desktop OAuth
-file is absent. No live Photos material has been acquired in this run.
+**Awaiting owner sign-in and real video selection on the MacBook.**
+The owner confirmed Google's user-data policy and authorized the Mac desktop
+OAuth client. The existing Cloud project has the Photos Picker API enabled.
+The app is in Testing with exactly one test user, verified in Google Auth Platform.
+The Mac launcher loaded the locally stored owner-readable desktop JSON (0600)
+and the editor reported READY. No live video has been imported yet.
 Added bounded transient retries (including interrupted response bodies), item/byte
 progress, content deduplication retaining separate video/audio roles, local photo
 storage under `photos`, and private official Picker-link handoff to a phone.
@@ -27,9 +29,9 @@ is deferred: installed admission repeatedly returned zero children due to memory
 Everyday launcher is running at loopback port 8765, using the existing home data
 folder; an orphaned lock was preserved as a backup after confirming no editor
 process. No new network exposure, billing, account, deployment or background job.
-Exact next step: owner confirms the prepared policy agreement; finish Desktop
-OAuth setup with required action-time credential permission, then owner sign-in
-and selection of one short authorized video, followed by multiple and phone tests.
+Next, the owner signs in and selects authorized footage in Google Photos.
+Verify the local import, edit, export and playback on the pinned editor
+`4815119a1d79305e414c055f049082b5bec49ab3`, then continue the remaining Issue #67 checks.
 Private local logs/source hashes: sibling `AI-VIDEO-STUDIO-macOS-evidence/2026-12-13/issue67`.
 Candidate source manifest SHA256:
 `9d0e1ae1b9ec54defdda973b4b1d51af20c6d287b9d1aa433e87aec08b9d0c5f`.

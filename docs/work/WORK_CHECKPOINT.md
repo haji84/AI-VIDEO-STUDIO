@@ -143,6 +143,15 @@ Resource preflight still admits zero children. No private content entered Git.
 The everyday editor is running via `start-mac.command --no-open-browser` on port
 8765; final source was loaded by graceful restart of only that owned process.
 
+Subsequent Mac setup on the same candidate: the owner confirmed the policy,
+desktop-client creation, local credential storage and owner-only testing.
+Google Auth Platform shows Testing with exactly one registered test account.
+The Mac launcher loaded its desktop configuration with file mode 0600.
+On loopback the app advanced from READY to AUTHORIZING when the editor's
+Google Photos import button was used. The system browser is Safari.
+Resume when the OAuth callback arrives and the owner completes the Picker.
+Live intake, editing and playback are pending that selection.
+
 
 ## Windows runner checkpoint — 2026-11-24 JST
 
