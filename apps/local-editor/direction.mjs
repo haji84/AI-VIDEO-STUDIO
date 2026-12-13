@@ -4,7 +4,7 @@ import {createProject, validateProject} from '../../packages/project/project.mjs
 
 import {editorialProfile, simplePurposeDirection, purposeDraft, usesLessonOrder, addPurposeRoles} from './direction-purpose.mjs';
 
-import {highlightProfile, highlightIntent, requestedHighlightCount, assessHighlights, credibleHighlight, rankedHighlightChoices} from './direction-highlights.mjs';
+import {highlightProfile, highlightIntent, requestedHighlightCount, assessHighlights, highlightReason, credibleHighlight, rankedHighlightChoices} from './direction-highlights.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const visionModel = 'qwen3.5:2b-q4_K_M';
@@ -370,7 +370,7 @@ async function matchScenes(direction, draft, sheet, observations, constraints, o
     if (highlightMode) {
       const start=Math.max(0,Math.min(selected.duration-shot.seconds,selected.at-shot.seconds/2));
       selectedRanges.push({source:selected.source,start,end:start+shot.seconds});
-      shot.role=(shot.role+' ／ '+selected.observation).slice(0,200);
+      shot.role=(shot.role+' ／ '+highlightReason(selected)).slice(0,200);
     }
   }
 }

@@ -59,7 +59,7 @@ test('a visible event between the seven old sample times reaches the normal time
   const shot=edit.shots[0];
   assert.ok(assessed>=2 && shot.sourceStart<26.5 && shot.sourceStart+4>24);
   assert.equal(shot.sound,true);
-  assert.match(shot.role,/明暗の変化/);
+  assert.match(shot.role,/前後の映像に変化/);
   flat=true;
   await assert.rejects(directEdit({...input,direction}),/見どころとして選べる場面/);
   await assert.rejects(directEdit({...input,direction:'見どころだけで編集して。字幕「ハイライト」を最初に入れて'}),/見どころとして選べる場面/);

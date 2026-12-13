@@ -51,6 +51,16 @@ export async function assessHighlights(sheet, direction, answer) {
   return sheet.samples.map(s=>'#'+s.id+' '+s.observation).join('\n');
 }
 
+export function highlightReason(sample) {
+  if (sample.highlight) {
+    const {visual,audio}=sample.highlight;
+    if (visual>=0.13 && audio>=0.13) return '映像と音量が周囲から変化';
+    if (audio>visual) return '周囲と比べて音量が上昇';
+    return '前後の映像に変化';
+  }
+  return '前後の画を比較して選択';
+}
+
 export function credibleHighlight(sample) {
   // Quiet, visually distinctive scenes can qualify. Routine imagery needs a
   // measured change before it can be advertised as an explicit highlight.
