@@ -32,6 +32,16 @@ asked to send one message on the physical phone; watch for a new queue ID
 after 00:58 JST and the matching local and native project receipts.
 No write was submitted by the verifier.
 
+01:02 JST: the owner's physical iPhone message created one fresh receipt
+on v3. Mac acknowledged it and Final Cut Pro created a new 4-second project.
+Inspection detected a real mismatch: source in-point 42390/24 s instead of
+0, even though the correct material and linked source audio were present.
+No verifier edit was submitted. Corrected Mac revision `ecdec46` enforces
+explicit source ranges independently of the language model's shot choice.
+The signed installed app cold-started, and its 143 passing / 11 skipped tests
+include rejection of an interior source frame for a specified opening cut.
+Await the next physical phone receipt to verify its frame range on the Mac.
+
 ## iPhone submission follow-up
 
 00:43 JST. A second authenticated request for material 1 appeared after the
