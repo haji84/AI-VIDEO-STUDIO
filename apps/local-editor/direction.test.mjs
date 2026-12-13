@@ -207,6 +207,11 @@ test('purpose edits reach the normal directEdit entry and reserve later visual s
     const req=JSON.parse(opts.body);
     const choices=req.format?.properties?.id?.enum;
     calls.push(choices);
+    if (choices) {
+      const selection=JSON.parse(req.messages.at(-1).content);
+      assert.ok(selection.structure && selection.observations && selection.purpose);
+      assert.equal(selection.suggestedFrame,undefined);
+    }
     // Always choose the latest permissible sample, stressing the chronological lookahead.
     const content=choices ? JSON.stringify({id:choices.at(-1)}) : '#1 setting\n#2 action\n#3 result';
     return {ok:true,json:async()=>({message:{content}})};

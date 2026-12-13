@@ -316,14 +316,18 @@ async function matchScenes(direction, draft, sheet, observations, constraints, o
     if (repeatedRoles) shot.role = index===0 ? '導入' : index===draft.shots.length-1 ? '締め' : '展開';
     const frames = choices.map(s=>s.id);
     const format = {type:'object',properties:{id:{type:'integer',enum:[0,...frames]}},required:['id']};
+    const selectionGuide = constraints.purpose
+      ? {structure:constraints.purpose, previousRoles:draft.shots.slice(0,index).map(s=>s.role)}
+      : {suggestedFrame:shot.frame};
     const request = JSON.stringify({brief:direction,shot:index+1,count:draft.shots.length,
-      purpose:shot.role, suggestedFrame:shot.frame, previouslySelected:previous,
+      purpose:shot.role, ...selectionGuide, previouslySelected:previous,
       available:choices.map(s=>[s.id,s.source,Number(s.at.toFixed(2))]), observations});
     const cue = constraints.purpose && draft.shots.length===1 ? undefined : cues[index]?.split(/[、。]/u)[0].replace(/(?:で締める|で終わる|で終える|を見せる|を映す).*$/u,'').trim();
     const visible = observations.split('\n').filter(line=>frames.includes(Number(line.match(/^\s*#(\d+)\b/u)?.[1]))).join('\n') || observations;
     const question = cue ? visible+'\nWhich ONE frame best matches: '+cue+'? Allowed ids: '+frames.join(',') : request;
+    const purposeInstruction='Choose the available frame whose visible evidence best serves this role in the supplied story structure. Compare the observations, including previously selected frames. For a hook look for a distinctive visible subject or change. For a learning step choose a visually understandable stage. Use 0 if a specifically requested subject is absent.';
     const answer = await localAnswer(visionModel, [{role:'system', content:cue ?
-      'You select a video thumbnail for a single request. Answer id of the best matching thumbnail from English observations. Use 0 if no match; matching the exact distinguishing visible feature is essential.' :
+      'You select a video thumbnail for a single request. Answer id of the best matching thumbnail from English observations. Use 0 if no match; matching the exact distinguishing visible feature is essential.' : constraints.purpose ? purposeInstruction :
       'Choose ONE thumbnail for the indicated position in the requested edit. Match exact visual subjects from the brief and the English observations. A curve and a straight road are different. Use 0 if a specifically requested object or scene is missing. For a generic opening, middle or ending, prefer the suggested frame when it fits the story. Respect the requested video number and chronology. The reply is {"id":number}.'},
       {role:'user',content:question}], format);
     let id;
