@@ -25,8 +25,10 @@ export function editorialProfile(direction) {
 // Only directions wholly covered by the preset and enforced constraints bypass the prose
 // planner. Custom scene requests, dialogue, ordering, and captions keep its full context.
 export function simplePurposeDirection(direction, profile) {
-  const text = direction.normalize('NFKC').replace(profile.match,'').replace(/\s+/gu,'');
-  const token = /(?:[。、,.;!・]|FinalCutPro|この|選択した|素材(?:番号)?\d+番?|\d+本目|\d+(?:\.\d+)?(?:カット|秒|分)|合計|全体|元の?|原音|音声|音量|そのまま|維持|保持|残し|無音|消音|ミュート|字幕|なし|無し|不要|だけ|のみ|向け|狙い|用|短尺|短く|ショート|動画|映像|新しい|新規|プロジェクト|編集|投稿|作成|作っ|仕上げ|まとめ|お願い|ください|する|して|し|て|で|を|と|に|の|は|も|が|向けた)/iyu;
+  const text = direction.normalize('NFKC')
+    .replace(/(?:動画|素材)(?:の)?(?:全体|全編)(?:から)?|(?:見どころ|見所|ハイライト|見せ場)|(?:見ている人|視聴者)(?:が|に)?|(?:面白い|面白そうな|おもしろい)(?:と思える|と思う)?(?:ところ|所|場所|部分|場面|シーン|瞬間)?/gu,'')
+    .replace(profile.match,'').replace(/\s+/gu,'');
+  const token = /(?:[。、,.;!・]|FinalCutPro|この|選択した|素材(?:番号)?\d+番?|\d+本目|\d+(?:\.\d+)?(?:カット|秒|分)|合計|全体|元の?|原音|音声|音量|そのまま|維持|保持|残し|無音|消音|ミュート|字幕|なし|無し|不要|だけ|のみ|向け|狙い|用|短尺|短く|ショート|見つけて|探して|選んで|選び|つないで|繋いで|集めて|抜き出して|切り出して|ところ|場面|動画|映像|新しい|新規|プロジェクト|編集|投稿|作成|作っ|仕上げ|まとめ|お願い|ください|する|して|し|て|で|を|と|に|の|は|も|が|向けた)/iyu;
   while (token.lastIndex < text.length) if (!token.test(text)) return false;
   return true;
 }
