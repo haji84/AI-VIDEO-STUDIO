@@ -7,6 +7,43 @@ Production release: **NO**.
 Public video-editing product deployment: **NO**. A static, public GitHub Pages **device diagnostic page only** is deployed from the separate `gh-pages` branch; no source-media upload is implemented.
 Subscription / billing: deferred.
 
+## Owner-private ChatGPT and iPhone editing requests
+
+December 14, 00:22 JST. Owner authorized a private plugin that temporarily
+holds the instruction, material numbers and request status. Local video and
+models stay on the Mac. Initial estimate 20–45 minutes for the private queue,
+Mac receiver and end-to-end checks, subject to native account connection and
+iPhone availability. Verify signed-in owner access, background delivery,
+repeated delivery, actual native edit and phone entry independently.
+
+**December 14, 00:35 JST: private plugin installed and connected.** The
+private Site runs revision `a307713a0174fc035180e2c1e9514d0faf32e32c`;
+the installed Mac receiver and editor use
+`57294d9851e4ba73b399fbdd03dafe47ccfd99a3`. A fresh authenticated native
+plugin client discovered all three tools, read the two current material
+numbers, and submitted a four-second opening from material 1 with original
+sound. The logged-in Mac LaunchAgent picked it up, produced a new Final Cut
+project, and reported done. The live queue no longer contained the direction.
+Apple's DTD, source video/audio decoding and the actual native timeline passed.
+The viewer entered playback and the playhead advanced. A separate half-second
+edit used only material 2; duplicate delivery produced one project. SHA256 of
+the remote edit XML: `8882e8bb4a9e96d78ee69c1e50a26b934df42019dbb6f13694473ad1abeca8ac`.
+Receipts, site repository and the build archive stay in the private evidence
+directory. Final Cut library projects are non-destructive. Receiver polling
+is every 30 seconds while the Mac is awake and the owner logged in.
+
+Independent review caught empty and large catalog handling and old list
+selection; the corrected publication passes the queue tests including asset
+100 and changed fingerprints. Mac runs 141 passed, 11 skipped, 0 failed.
+Time to deployed plugin plus real Mac playback about 13 minutes after
+implementation admission, excluding earlier discovery/consent. Aggregate
+tokens unavailable; one owner cloud authorization, no added paid service.
+The OS does not expose the owner's iPhone here; final signal is the first
+actual iPhone chat receipt. Ordinary-chat automatic plugin selection and
+any account-level action confirmation remain to be verified on that client.
+Only Mac-registered assets can be referenced. Queue entries expire after
+24 hours; terminal reports clear edit text immediately.
+
 ## Mac and ChatGPT entry points
 
 Owner requests operation outside Codex. Initial estimate at 00:07 JST on

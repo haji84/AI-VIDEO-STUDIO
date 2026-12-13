@@ -2,6 +2,11 @@
 Updated: 2026-12-14 JST
 Status: IN_PROGRESS. Physical ZBook, physical MacBook and Windows runner with generated media are TESTED_SYNTHETIC.
 
+**Private ChatGPT editing, December 14.** Owner-authorized private plugin,
+outbound Mac receiver, real source selection, native playback and remaining
+physical iPhone receipt are recorded in [project state](../../PROJECT_STATE.md).
+Keep the registered video files and service credentials on the Mac.
+
 **Finder and selected-text entry, 2026-12-14 JST.** Runtime, native service
 and reproduction details are in the Mac and ChatGPT entry points section of
 [project state](../../PROJECT_STATE.md). Both routes use the existing private
