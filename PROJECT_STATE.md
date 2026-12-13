@@ -38,8 +38,8 @@ selection; the corrected publication passes the queue tests including asset
 Time to deployed plugin plus real Mac playback about 13 minutes after
 implementation admission, excluding earlier discovery/consent. Aggregate
 tokens unavailable; one owner cloud authorization, no added paid service.
-The OS does not expose the owner's iPhone here; final signal is the first
-actual iPhone chat receipt. Ordinary-chat automatic plugin selection and
+The Mac lists a paired physical iPhone. Its ChatGPT conversation has not
+been observed; the remaining signal is the first actual iPhone chat receipt. Ordinary-chat automatic plugin selection and
 any account-level action confirmation remain to be verified on that client.
 Only Mac-registered assets can be referenced. Queue entries expire after
 24 hours; terminal reports clear edit text immediately.
