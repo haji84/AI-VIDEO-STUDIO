@@ -18,7 +18,7 @@ evidence directory records exact input/output hashes and duration.
 
 Live intake ran on the source from `4815119a1d79305e414c055f049082b5bec49ab3`.
 The first two attempts had no media bytes before retry; the third succeeded.
-The running Mac app now uses `86e9325bbf7d6a95888b08684fa28912e20e901d`.
+The first Mac transfer fix used `86e9325bbf7d6a95888b08684fa28912e20e901d`.
 A controlled 310-second TLS delay reproduced the earlier fetch header timeout
 and verified the new bounded HTTPS media transfer keeps the same request alive.
 Mac regression with the launcher's Python and media tools: 128 passed, 11
@@ -27,10 +27,17 @@ remained playable after the patched launcher restarted. Auto first-cut analysis
 supports sources up to 20 minutes; this longer source was edited on the timeline.
 Google Auth is in Testing with one owner and a local desktop credential (0600).
 
-Next signal: owner confirms a short video and a photo in the new live Picker
-on the patched server. Verify multiple download and repeat-selection dedup.
-Phone selection and a physical Windows run on this candidate are outstanding.
-Project preflight currently admits zero children; independent review is pending.
+**Mac live multi-select and repeat passed on the delegated official Safari
+Picker.** One short video and one photo were imported and decoded locally. A
+repeat exposed a second JPEG rendition of the same apparent photo. The new
+store records Google's persistent photo ID and verifies the saved file hash.
+On the corrected path both items were counted as duplicates, with zero new
+files or project revisions. The earlier test rendition is archived privately.
+Runtime fix `0ce0c3011202544272a4eeb831cd8fd3c5b31124`; 129 tests passed,
+11 platform skips, Chrome fixture export/decode and restart passed.
+Physical Windows and phone verification remain open. No connected iPhone or
+identifiable connected ZBook was available to this Mac session. Independent
+review is pending resource admission.
 Private media, identifying filenames and access credentials stay outside Git.
 Private measurements and receipts: sibling `AI-VIDEO-STUDIO-macOS-evidence/2026-12-13/issue67`.
 

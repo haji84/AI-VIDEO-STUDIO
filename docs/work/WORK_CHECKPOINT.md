@@ -165,6 +165,15 @@ launcher environment had 128 passes and 11 platform skips; a separate invocation
 using the system media tools failed the true-peak calibration case. Current
 source and next external selection are recorded in PROJECT_STATE.md.
 
+The owner delegated Picker operation for this test. Mac Safari's signed-in test
+account completed mixed video/photo selection with no further owner interaction.
+Both files were decoded and hash-checked locally. After a repeated selection
+exposed different JPEG renditions, persistent photo-ID dedup was added. A
+subsequent live selection of the same pair reported two duplicates, no import
+failures, and no change to the stored media count or project revision. Exact
+source, test and real-device receipts are in the Issue #67 project state and
+private evidence folder. Physical Windows and phone runs remain pending.
+
 
 ## Windows runner checkpoint — 2026-11-24 JST
 
