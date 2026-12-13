@@ -33,10 +33,15 @@ export function simplePurposeDirection(direction, profile) {
 
 export function usesLessonOrder(direction, constraints) {
   const text=direction.normalize('NFKC').replace(/「[^」]*」|『[^』]*』|"[^"]*"/gu,'');
+  // An instruction about caption placement or preserving the recorded order does
+  // not reorder the images. Leave any following scene instructions in the text.
+  const sceneText=text
+    .replace(/(?:手順|撮影|収録|記録|時系列|元動画|元の素材)(?:どおり|通り|の順(?:番|序)?|順(?:番|序)?)/gu,'')
+    .replace(/(?:先に|最初に|最後に|冒頭に|末尾に|次に|(?:第?\d+|一|二|三)カット目(?:の(?:冒頭|末尾))?に)\s*(?:字幕|テロップ|タイトル|見出し)/gu,'字幕');
   // Named scene sequences, reversals, explicit in-points and repeated footage stay with
   // the user's requested ordering, including when the draft also has a learning goal.
   return constraints.exactStart===undefined && !constraints.fromBeginning &&
-    !/逆順|逆時系列|時系列.*(?:崩|無視)|先に|最初に|最後に|その後|続いて|次に|から始|見せてから|見せた後|から順に|の順|リプレイ|繰り返|反復|カット目/u.test(text);
+    !/逆順|逆時系列|時系列.*(?:崩|無視)|先に|最初に|最後に|その後|続いて|次に|から始|見せてから|見せた後|から順に|の順|リプレイ|繰り返|反復|カット目/u.test(sceneText);
 }
 
 function roleIndices(profile,count) {

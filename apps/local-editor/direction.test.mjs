@@ -237,7 +237,11 @@ test('lesson defaults yield to explicit sequencing; short lesson cuts stay in or
     assert.equal(directionConstraints(direction).audioMode,'source');
   assert.equal(directionConstraints('教材用、元の音を残さないで').audioMode,'mute');
   assert.equal(usesLessonOrder('教材用。最初に完成形、その後に準備',{}),false);
-  assert.equal(usesLessonOrder('教材用。字幕なし。手順を分かりやすく',{}),true);
+  for (const brief of ['教材用。字幕なし。手順を分かりやすく','教材用に、手順の順番を守って',
+      '教材用。最初に字幕「実演」を入れて','教材用。撮影順を守り、最後にテロップ「終了」を入れて'])
+    assert.equal(usesLessonOrder(brief,{}),true,brief);
+  for (const brief of ['教材用。準備、完成の順に','教材用。最初に字幕「実演」。その後に結末から始める'])
+    assert.equal(usesLessonOrder(brief,{}),false,brief);
   const s=[0,3.5,7].map((at,i)=>({id:i+1,source:1,at,duration:8}));
   const c=productionConstraints('教材用に2カット、合計8秒',{samples:s});
   const draft=purposeDraft(profile,c,s,24);
