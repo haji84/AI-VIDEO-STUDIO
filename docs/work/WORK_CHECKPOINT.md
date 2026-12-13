@@ -2,6 +2,11 @@
 Updated: 2026-12-14 JST
 Status: IN_PROGRESS. Physical ZBook, physical MacBook and Windows runner with generated media are TESTED_SYNTHETIC.
 
+**Distinct submissions from iPhone.** The owner-private queue now issues
+receipts per delivery and the Mac handles the original-gain opening-range
+instruction. See the newest section in [project state](../../PROJECT_STATE.md)
+for release pins and the physical phone acceptance signal.
+
 **iPhone receipt and Mac recovery.** The first phone submission reached the
 receiver and failed. The corrected Mac build completed a separate authenticated
 submission for the demonstrated four-second cut. Native playback and local MP4

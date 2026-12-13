@@ -7,6 +7,31 @@ Production release: **NO**.
 Public video-editing product deployment: **NO**. A static, public GitHub Pages **device diagnostic page only** is deployed from the separate `gh-pages` branch; no source-media upload is implemented.
 Subscription / billing: deferred.
 
+## New iPhone edit after a failed request
+
+00:55 JST, December 14. The owner requests repair of the second mobile
+submission and verification of one new phone message through native editing.
+Initial estimate 8–20 minutes plus physical device access. First reproduce
+the refusal on the deployed code and correct request identity, then verify the
+Japanese brief, preserve delivery replay safety, publish owner-private and
+follow one post-release phone receipt through the real Mac project.
+
+00:58 JST: owner-only Site release
+`a01e958ce1594c4531d97452f763da11cb483922` deployed successfully.
+Reusing the old caller-supplied key reproduced the previous failed receipt
+without enqueueing. A conflict in a paraphrased direction could also reject
+the same key. The historical invocation payload was not recorded. New
+manifests omit that key and recognize individual transport deliveries.
+Reasons for refusing a request are logged as fixed codes, with no prompt
+text, and returned to the caller. Fresh calls, transport replay, failed-key
+reuse, stale catalogs, authorization and leases were tested. The Mac accepts
+the phone's explicit 0–4 s / original gain / no additional sound wording;
+installed revision `c2eda7c`. The authenticated metadata read passed.
+The paired iPhone could not connect through iPhone Mirroring. The owner was
+asked to send one message on the physical phone; watch for a new queue ID
+after 00:58 JST and the matching local and native project receipts.
+No write was submitted by the verifier.
+
 ## iPhone submission follow-up
 
 00:43 JST. A second authenticated request for material 1 appeared after the
