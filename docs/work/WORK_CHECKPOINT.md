@@ -2,6 +2,11 @@
 Updated: 2026-12-14 JST
 Status: IN_PROGRESS. Physical ZBook, physical MacBook and Windows runner with generated media are TESTED_SYNTHETIC.
 
+**Finder and selected-text entry, 2026-12-14 JST.** Runtime, native service
+and reproduction details are in the Mac and ChatGPT entry points section of
+[project state](../../PROJECT_STATE.md). Both routes use the existing private
+Mac workspace.
+
 **MacBook Japanese edit directions.** The Mac editor creates new Final Cut Pro
 projects from written directions and sampled local videos. The implementation
 is `caf5ceb1957e6db97c00ad830ec7576750ccc053`. See the Japanese direction

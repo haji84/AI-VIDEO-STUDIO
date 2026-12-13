@@ -2,6 +2,7 @@
 
 Evaluation is based on verified, usable product requirements, not number of commits / PRs / AI calls.
 
+- [x] Start Japanese-directed editing from Finder and pass selected text via a macOS Service. [Mac entry-point checks](PROJECT_STATE.md#mac-and-chatgpt-entry-points)
 - [x] Mac local editor turns Japanese directions and sampled footage into an
   editable Final Cut Pro sequence with cuts, titles and source audio.
   [Mac verification](PROJECT_STATE.md#japanese-direction-to-final-cut-pro-on-mac)

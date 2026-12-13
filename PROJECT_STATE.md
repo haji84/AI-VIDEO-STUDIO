@@ -7,6 +7,34 @@ Production release: **NO**.
 Public video-editing product deployment: **NO**. A static, public GitHub Pages **device diagnostic page only** is deployed from the separate `gh-pages` branch; no source-media upload is implemented.
 Subscription / billing: deferred.
 
+## Mac and ChatGPT entry points
+
+Owner requests operation outside Codex. Initial estimate at 00:07 JST on
+December 14 was 12–25 minutes. Lead owns Finder cold launch and selected-text
+handoff (6–12 minutes), then Mac runtime acceptance (6–13 minutes).
+One independent reviewer admitted. Reuse the installed local models, video
+workspace and reversible native timeline. Test cold launch, selected Japanese
+text and an actual Final Cut project with zero added spend.
+
+**MacBook acceptance passed on source `dbfda9b60fa26c78806c9e98f62fabaccbcbca42`.**
+The signed user application and Finder desktop shortcut are installed. With the
+previous editor stopped, the app started its packaged editor, loaded the same
+local video workspace, and opened the Japanese direction field in Safari.
+The macOS selected-text service accepted a Japanese instruction. Safari
+displayed the exact text before submission. The real edit produced a new
+native Final Cut Pro project: one 4-second opening clip, 96 frames at 24 fps,
+requested editable title and muted source. The XML passed the installed Apple
+DTD and the project appeared in the native library. A cold machine reboot
+and the native ChatGPT app's own menu were not observed. The Mac UI tool
+does not permit control of that app. The installed integration uses the
+standard macOS Services menu or manual paste, with one local execution click.
+
+Independent source review passed after correcting older editor detection,
+the packaged audio dependency and bytecode writes. Full Mac editor regression
+had 135 passes, 11 skips, zero failures. Private receipts include hashes of
+the launcher and generated XML. Approximate elapsed time to live acceptance
+was 10 minutes. No new owner inputs or charges. Total tokens unavailable.
+
 ## Japanese direction to Final Cut Pro on Mac
 
 Initial estimate on 2026-12-13 at 23:40 JST: 20–40 minutes elapsed. The
