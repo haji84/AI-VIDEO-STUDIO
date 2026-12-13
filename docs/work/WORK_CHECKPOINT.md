@@ -2,6 +2,8 @@
 Updated: 2026-12-14 JST
 Status: IN_PROGRESS. Physical ZBook, physical MacBook and Windows runner with generated media are TESTED_SYNTHETIC.
 
+**Purpose-directed Mac editing.** Candidate `230e5b7` is installed on the owner’s Mac. The same registered video produced three editable Final Cut projects with local previews, including an instructional edit submitted through the private ChatGPT tool. Exact XML hashes and actual acceptance are in [project state](../../PROJECT_STATE.md#purpose-based-editing-on-the-mac-december-14).
+
 **Distinct submissions from iPhone.** The owner-private queue now issues
 receipts per delivery and the Mac handles the original-gain opening-range
 instruction. See the newest section in [project state](../../PROJECT_STATE.md)

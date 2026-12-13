@@ -7,6 +7,23 @@ Production release: **NO**.
 Public video-editing product deployment: **NO**. A static, public GitHub Pages **device diagnostic page only** is deployed from the separate `gh-pages` branch; no source-media upload is implemented.
 Subscription / billing: deferred.
 
+## Purpose-based editing on the Mac, December 14
+03:47 JST initial estimate for this owner request. Reuse the installed local editor, private ChatGPT queue and registered footage. First deliver distinct source-grounded SNS, attention-focused short and instructional timelines while preserving explicit instructions. Allow 15–40 minutes for rules and focused tests, in parallel with official-source research and verification preparation (5–15 minutes), then 10–30 minutes for installation, comparison on the same real footage and review, depending on local model latency. Initial confidence moderate. Existing unrelated device gates retain their status.
+
+03:54 JST. First real social and reach projects appeared at 03:52. Regression found a declined effect could mute source sound. Source-grounded shot matching now compares the intended role with visual observations without a preferred evenly spaced frame. Local rules are derived from [TikTok Creative Codes](https://ads.tiktok.com/business/en-US/creative-codes), the [YouTube Shorts creator interview](https://blog.youtube/creator-and-artist-stories/youtube-shorts-deep-dive/), and [Columbia CTL instructional video design](https://ctl.columbia.edu/resources-and-technology/teaching-with-technology/diy-video/effective-videos/). Durations are editable local defaults. Installed Mac candidate `230e5b7` passes 158 checks with 11 skips. Re-run social and reach on the installed candidate, receive the authenticated lesson request and inspect all three native projects and playable outputs. No phone interaction required to exercise the connected tool.
+
+03:57 JST. Installed signed build `230e5b729bfcfc35aaa9755a03cf7c7b5373022f` created three distinct native Final Cut Pro 12.3 projects from the same registered recording. Every cut carries a role marker. All reference the original media and native audio at original gain. Apple’s FCPXML 1.10 DTD validation, native library project presence and complete video/audio decoding passed. The instructional edit used the existing private ChatGPT tool, receiver and Mac, returning a confirmed new receipt. The physical iPhone was not re-tested for this addition. Social and reach used the installed Mac editor. Private viewing copies reconstructed from the native cuts were played with Apple AVPlayer to within one frame of the end. This feature encodes editorial guidance, and audience or learning outcomes were not measured.
+
+| Purpose | Cut durations (seconds) | Preview frames at 24 fps | XML SHA256 |
+|---|---|---|---|
+| Social | 3, 6, 3 | 288 | `2e4304e15e94b35e7bdb7391a14a226d931187ccd62d3d7649ecf641d2f64828` |
+| Reach | 1.5, 2, 2, 2.5 | 192 | `09e6a0dc7262daaca9634fbc2784fcb7b6ee7e79d6c341603cceb4bbdad0d740` |
+| Instructional | 4, 8, 8, 4 | 576 | `6bdc740669c98616aafc0bfb369640ed10d3eba7619067b0f4ecf47b8ddb03b3` |
+
+The four instructional intervals are chronological and disjoint. Native project creation through the local entry took 14.1 and 19.5 seconds for social and reach. The private instructional receipt was observed within 50 seconds, including queue polling. Reused the registered video, two installed models and existing owner-private plugin. No additional billing or owner action. Two corrections after the first working projects addressed audio negation and undue preference for evenly spaced sample IDs. Aggregate model tokens across agents unavailable. Access-controlled evidence, previews and hash receipts stay on the Mac.
+
+03:58 JST independent review verified the installed code against the pinned commit, three native projects and output digests, role markers, original audio, chronological educational cuts and actual playback logs. First pair of native outputs in approximately 5 minutes, accepted feature slice in approximately 11 minutes from the recorded 03:47 start. The wider product retains its existing gates.
+
 ## New iPhone edit after a failed request
 
 00:55 JST, December 14. The owner requests repair of the second mobile
