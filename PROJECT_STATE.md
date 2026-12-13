@@ -7,6 +7,35 @@ Production release: **NO**.
 Public video-editing product deployment: **NO**. A static, public GitHub Pages **device diagnostic page only** is deployed from the separate `gh-pages` branch; no source-media upload is implemented.
 Subscription / billing: deferred.
 
+## Mac Final Cut Pro automation
+
+Owner requested usable automation in the installed Final Cut Pro. Reuse the local
+editor, registered media and saved edit. Build an editable rough cut directly
+from imported videos and transfer the saved cuts, captions and linked audio.
+Use a dedicated local library and linked original media. First acceptance is
+a real two-source import, native timeline playback, and editable saved captions.
+Initial estimate 15–35 minutes for implementation and Mac verification, assuming
+the installed app accepts FCPXML without additional setup. Resource preflight
+admits zero children. The lead owns implementation and runtime verification.
+
+**MacBook acceptance passed** on source `fb4819a8cc3e13a6cb954e5ba9f5d5af36029336`.
+Both buttons opened editable projects in Final Cut Pro 12.3. Two real Google
+Photos videos produced a 177-frame rough cut at 30 fps. The saved edit opened
+with a separate editable Japanese title and source audio. Both projects played
+to their last frame. The native 6.000-second ProRes export contained 144 video
+frames at 960×540 and non-silent stereo PCM. FFmpeg decoded the entire export.
+Both project XMLs passed the installed Apple DTD. Mac editor regression had
+131 passes, 11 skips and zero failures. Transfer supports normal-speed single
+picture cuts, static titles and matched source audio. Independent music,
+retiming, nonzero source timecode and split-screen transfer are unsupported.
+
+Owner interactions and additional cost were zero. Runtime acceptance took
+about eight minutes from work start. The metadata checks and test report were
+recorded locally by 23:00 JST. A fixture ID needed one correction. Token totals
+were unavailable. Apple import and FFmpeg provided independent runtime checks.
+A separate human or agent source review is pending on the draft PR. Artifact
+hashes, media sizes and regression output are in the private Mac evidence store.
+
 ## Issue #67 — Google Photos direct intake (2026-12-13 JST)
 
 **MacBook live single-video import, edit, export and playback passed.** The

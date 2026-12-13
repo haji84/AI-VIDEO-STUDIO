@@ -1,6 +1,14 @@
 # AI VIDEO STUDIO — Work continuation checkpoint
-Updated: 2026-11-27 JST
+Updated: 2026-12-13 JST
 Status: IN_PROGRESS. Physical ZBook, physical MacBook and Windows runner with generated media are TESTED_SYNTHETIC.
+
+**MacBook Final Cut Pro, 2026-12-13 JST.** Source
+`fb4819a8cc3e13a6cb954e5ba9f5d5af36029336` on Draft #51 passed real
+two-source rough-cut playback, editable Japanese title transfer and native
+ProRes export with source audio. See the Mac Final Cut Pro section of
+[project state](../../PROJECT_STATE.md) for the exact tested scope. Both
+actions are available in the running local editor. Resume the separate
+product and device gates from the roadmap when requested.
 
 **Local video upload continuation, 2026-11-27 JST.** MacBook Chrome interrupted
 a generated MP4 after 16 MiB, reopened the same workspace, rejected a file with
