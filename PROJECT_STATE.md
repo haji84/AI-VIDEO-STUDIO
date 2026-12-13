@@ -61,6 +61,12 @@ Apple DTD validation and real-source AV decoding passed. The v4 suite has
 144 passes, 11 skips, zero failures. The separate physical phone check uses a
 fresh receipt, and the verifier ID is excluded from that check.
 
+01:12 JST: owner-private Site revision
+`3ada55a32e0d2fbef11b10671365f2ba28a95fc9` aligns the upper time bound
+with the native 4-hour project limit. An independent reviewer verified the
+earlier 0–4 s artifact and distinguished the authenticated verifier job
+from the outstanding physical phone job. No extra paid service.
+
 ## iPhone submission follow-up
 
 00:43 JST. A second authenticated request for material 1 appeared after the
