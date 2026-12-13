@@ -99,3 +99,28 @@ test('a complete Japanese opening trim identifies its source, starts at zero and
                        '素材1の冒頭0〜4秒を使用、元の音声と音量を半分にして。'])
     assert.equal(openingTrim(brief),undefined);
 });
+
+test('explicit source spans constrain the native edit even when a model chooses an interior frame', () => {
+  for (const [text,start,end] of [
+    ['素材1の冒頭0〜4秒だけ使用し、映像をトリミングして元音の音量は維持。',0,4],
+    ['素材1の0秒から4秒までを使って、タイトルに「夜」を表示。',0,4],
+    ['00:00〜00:04を使用して、元音声を維持。',0,4],
+    ['素材1の00:02〜00:06をそのまま使ってください。',2,6],
+    ['素材1の冒頭4秒を切り出し、タイトルに「夜」を表示。',0,4],
+    ['素材1の冒頭0〜4秒だけ使用して元の音量を維持。',0,4]
+  ]) {
+    const constraints=directionConstraints(text);
+    assert.deepEqual([constraints.exactStart,constraints.total,constraints.count],[start,end-start,1]);
+    const composition = {...draft,totalSeconds:end-start,shots:[{...draft.shots[0],frame:2,sourceStart:17,sound:false}]};
+    const result=compile(composition,constraints);
+    assert.equal(result.shots[0].sourceStart,start);
+    assert.equal(result.shots[0].durationSec,end-start);
+    assert.equal(result.shots[0].sound,true);
+    if (text.includes('「夜」')) assert.equal(result.shots[0].caption,'夜');
+    assert.throws(()=>compile({...draft,totalSeconds:6},constraints),/カット/);
+  }
+  for (const text of ['「冒頭0〜4秒」をタイトルにして。','字幕を0秒から4秒まで表示。','冒頭4秒は無音にして。',
+                      '0〜4秒だけ字幕を表示。','冒頭0〜4秒を除外して残りを使う。'])
+    assert.equal(directionConstraints(text).fromBeginning,false);
+  assert.throws(()=>directionConstraints('素材1の0秒から4秒までを使用。合計6秒。'),/完成尺/);
+});
