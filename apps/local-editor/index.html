@@ -14,7 +14,11 @@
 <div class="tools"><button id="google-photos-start" class="primary" hidden>Google フォトで選んで下書きを作る</button><button id="google-photos-cancel" hidden>取り込みをキャンセル</button></div>
 <div class="tools"><a class="file-label" href="https://photos.google.com/" target="_blank" rel="noopener noreferrer">Google フォトを開く</a><button id="google-photos-local">ダウンロードした動画を追加して下書きを作る</button><input id="google-photos-files" type="file" multiple accept="video/mp4,video/quicktime,.mkv,.webm" hidden></div>
 </details></section>
-<div class="grid"><div><section><h2 id="source-preview-label">素材を確認</h2><div class="preview"><video id="preview" controls playsinline></video><div id="caption-preview" class="caption"></div></div><p class="muted">素材の簡易プレビューです。音量と仕上がりは完成動画で確認できます。</p><ol id="clips"></ol><div class="tools"><button id="add-clip">カット追加</button><button id="split">ここで分割</button><button id="move-left">前へ</button><button id="move-right">後ろへ</button></div></section><section id="saved-cut-preview"></section><section id="final-cut-section" hidden><h2>Final Cut Pro</h2><div class="tools"><button id="final-cut-rough">素材からラフカットを作る</button><button id="final-cut-saved">保存済みの編集を開く</button></div><p class="muted">ラフカットは各動画の中央から最大5秒を使い、取り込み順に並べます。</p><p id="final-cut-status" role="status"></p></section><section><h2>完成動画</h2><button id="render" class="primary">完成動画を作る</button><span id="render-state" class="muted"></span><video id="output" controls playsinline hidden></video><a id="download" hidden download="aivs-edited.mp4">MP4を保存</a></section></div>
+<div class="grid"><div><section><h2 id="source-preview-label">素材を確認</h2><div class="preview"><video id="preview" controls playsinline></video><div id="caption-preview" class="caption"></div></div><p class="muted">素材の簡易プレビューです。音量と仕上がりは完成動画で確認できます。</p><ol id="clips"></ol><div class="tools"><button id="add-clip">カット追加</button><button id="split">ここで分割</button><button id="move-left">前へ</button><button id="move-right">後ろへ</button></div></section><section id="saved-cut-preview"></section><section id="final-cut-section" hidden><h2>Final Cut Pro</h2>
+<label class="field">動画編集の指示<textarea id="edit-direction" maxlength="2000" rows="3" placeholder="例：1本目を導入・本編・締めの3カット、合計9秒に。最初に「本日の記録」と入れて、元音声を残して。"></textarea></label>
+<button id="direct-edit" class="primary">指示から構成してFinal Cut Proで編集</button>
+<p class="muted">動画から最大24枚のコマを読み、Mac内で新しいプロジェクトを作ります。発話の書き起こしには未対応です。</p>
+<p id="direction-status" role="status"></p><ol id="direction-shots"></ol><div class="tools"><button id="final-cut-rough">素材からラフカットを作る</button><button id="final-cut-saved">保存済みの編集を開く</button></div><p class="muted">ラフカットは各動画の中央から最大5秒を使い、取り込み順に並べます。</p><p id="final-cut-status" role="status"></p></section><section><h2>完成動画</h2><button id="render" class="primary">完成動画を作る</button><span id="render-state" class="muted"></span><video id="output" controls playsinline hidden></video><a id="download" hidden download="aivs-edited.mp4">MP4を保存</a></section></div>
 <div><section><h2>選んだカット</h2><label class="field">カメラ<select id="camera"></select></label><div class="row"><label>開始 秒<input id="trim-start" type="number" min="0" step="0.1"></label><label>使う長さ 秒<input id="duration" type="number" min="0.2" step="0.1"></label><label>速度<select id="speed"><option value="0.5">0.5倍</option><option value="1">1倍</option><option value="2">2倍</option><option value="4">4倍</option></select></label></div><label class="field">テロップ<textarea id="caption" maxlength="200" placeholder="表示する言葉"></textarea></label><button id="apply" class="primary">このカットを保存</button><hr><label>このカメラの同期位置 秒<input id="sync-offset" type="number" step="0.1"></label><label class="field"><input id="sync-confirm" type="checkbox">映像と音で同期位置を確認した</label><button id="apply-sync">同期位置を保存</button><p class="muted">追加カメラは同期確認後に使えます。音声の同期候補を下で調べられます。画面分割の操作は今後対応します。</p></section>
 <section><h2>音声</h2><div id="buses"></div><label class="field">BGM<input id="bgm-file" type="file" accept="audio/*"></label><label class="field">ナレーション音源<input id="narration-file" type="file" accept="audio/*"></label><label class="field">効果音<input id="sfx-file" type="file" accept="audio/*"></label><p class="muted">利用権のある音源を選んでください。読み込んだ音源は先頭へ配置します。音声生成には未対応です。</p></section></div></div></main>
 <script type="module" nonce="__NONCE__">
@@ -71,6 +75,7 @@ function show({keepForm=false}={}){const p=state.session.project;
  $('final-cut-section').hidden=!state.finalCutAvailable;
  $('final-cut-rough').disabled=!p.sourceRefs.some(source=>source.mediaKind==='video');
  $('final-cut-saved').disabled=!p.timeline.length;
+ $('direct-edit').disabled=!p.sourceRefs.some(source=>source.mediaKind==='video');
 selected=Math.min(selected,Math.max(0,p.timeline.length-1));
  if(!keepForm)$('project-name').value=p.name;
  showResumableImport();
@@ -275,6 +280,23 @@ function showQA(report){
 function finished(job){if(job.status!=='PASS')return;const view=++outputView;historyPanel.invalidate();const url=job.download+'?token='+token;$('output').src=url;$('output').hidden=false;$('download').href=url;$('download').hidden=false;$('render-state').textContent=job.historyWarning||'完成動画を確認できます';outputLabel.textContent='表示中：最新の完成動画';
  quality.replaceChildren();api('/api/qa').then(report=>{if(outputView===view)showQA(report);}).catch(()=>{if(outputView===view)quality.textContent='この出力の詳細な検査記録を確認できません。編集内容から再作成できます。';});historyPanel.refresh();}
 function watch(){clearInterval(poll);poll=setInterval(async()=>{try{const latest=await api('/api/job');state.job=latest;if(latest.status==='RUNNING')return;clearInterval(poll);$('render').disabled=false;if(latest.status!=='PASS'){notice(latest.error);$('render-state').textContent='作成できませんでした';return;}finished(latest);}catch(e){clearInterval(poll);notice(e.message);}},500);}
+$('direct-edit').onclick=()=>act(async()=>{
+  const direction=$('edit-direction').value.trim(), status=$('direction-status'), shots=$('direction-shots');
+  if(!direction){$('edit-direction').focus();throw new Error('動画編集の指示を入力してください。');}
+  status.textContent='素材のコマを読み取り、指示に合わせて構成を作成中…';
+  $('direct-edit').disabled=true;
+  try{
+    const result=await api('/api/direction',{method:'POST',body:JSON.stringify({direction})});
+    const rows=result.shots.map(shot=>{
+      const row=document.createElement('li');
+      row.textContent=shot.startSec.toFixed(2)+'秒〜 '+shot.role+' ／ 素材'+shot.source+'の'+shot.sourceStart.toFixed(2)+'秒から'+shot.durationSec.toFixed(2)+'秒'+(shot.caption?' ／ 字幕「'+shot.caption+'」':'')+(shot.sound?' ／ 元音声':' ／ 無音');
+      return row;
+    });
+    shots.replaceChildren(...rows);
+    status.textContent=result.name+'（'+result.cuts+'カット、'+result.durationSec.toFixed(2)+'秒）をFinal Cut Proに送りました。';
+  }catch(error){status.textContent=error.message;shots.replaceChildren();throw error;}
+  finally{$('direct-edit').disabled=false;}
+});
 for(const mode of ['rough','saved']){
  $('final-cut-'+mode).onclick=()=>act(async()=>{
    const status=$('final-cut-status');status.textContent='素材を照合しています…';

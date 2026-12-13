@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {compileComposition, directionConstraints, productionConstraints, checkDirection} from './direction.mjs';
+import {finalCutDocument} from './final-cut.mjs';
+import {createProject} from '../../packages/project/project.mjs';
+
+const source = {assetId:'asset_'+'a'.repeat(32), sha256:'a'.repeat(64), mediaKind:'video',
+  durationSec:19.99, hasAudio:true, offsetSec:0, driftPpm:0, syncStatus:'master'};
+const sources = [source];
+const project = createProject({projectId:'project_test', sourceRefs:sources});
+const samples = [{id:1, source:1, at:0, duration:19.8}, {id:2, source:1, at:19, duration:19.8}];
+const draft = {issue:'', title:'二部構成', totalSeconds:6, shots:[
+  {frame:1, seconds:4, sourceStart:0, role:'導入', caption:'始まり', sound:true},
+  {frame:2, seconds:2, sourceStart:-1, role:'締め', caption:'', sound:false}
+]};
+const compile = (d, constraints) => compileComposition(project, sources, samples, d, constraints);
+
+test('direction compiles editable title, native trim and selectively muted source without changing the open edit', () => {
+  const original = JSON.stringify(project);
+  const {edited, shots} = compile(draft, directionConstraints('２カット、合計６秒。最初の字幕だけ「始まり」。後半だけ無音。'));
+  const media = new Map([[source.assetId,{...source,width:1280,height:720,rate:'24/1',
+    path:'/tmp/video.mp4',label:'素材'}]]);
+  const result = finalCutDocument(edited,media,'/tmp/test.fcpbundle','saved',edited.name);
+  assert.equal(result.frames,144);
+  assert.equal(shots[0].caption,'始まり');
+  assert.equal(edited.audioClips.length,1);
+  assert.match(result.xml,/<title ref="basic" name="始まり"/);
+  assert.match(result.xml,/srcEnable="video"/);
+  assert.ok(shots[1].sourceStart+shots[1].durationSec<=19.8);
+  assert.equal(JSON.stringify(project),original);
+});
+test('rejects invalid source times, unknown frames, unsupported requests and inconsistent model duration', () => {
+  assert.throws(()=>checkDirection('  '));
+  assert.throws(()=>compile({...draft, issue:'発話の書き起こしは未対応'}),/書き起こし/);
+  assert.throws(()=>compile({...draft,totalSeconds:9}),/完成尺/);
+  const invalid = patch=>({...draft, shots:[{...draft.shots[0],...patch}]});
+  assert.throws(()=>compile(invalid({frame:9})),/素材番号/);
+  assert.throws(()=>compile(invalid({sourceStart:19})),/長さ/);
+  assert.throws(()=>compile(draft,directionConstraints('合計10秒、２カット')),/10秒/);
+});
+test('keeps numeric constraints outside quoted captions and separates total and shot durations', () => {
+  const c=directionConstraints('1本目、各３秒ずつ、３カット。全体で9秒。最初に「残り2秒」');
+  assert.deepEqual([c.each,c.total,c.count,c.singleSource],[3,9,3,1]);
+  assert.equal(directionConstraints('18秒から使う').total,undefined);
+  assert.equal(directionConstraints('3秒ずつで全体はお任せ').total,undefined);
+});
+
+test('open briefs get a short feasible budget and grounded shots use the actual selected sample', () => {
+  const c=productionConstraints('夜道の短い予告編にして。',{samples});
+  assert.deepEqual([c.total,c.count],[6,3]);
+  const specified=directionConstraints('1本目を2カット、合計6秒。元音声を残して字幕はなし。');
+  const generated=compile({...draft,shots:draft.shots.map(s=>({...s,sourceStart:0,sound:false}))},specified);
+  assert.ok(generated.shots[1].sourceStart>15);
+  assert.ok(generated.shots.every(s=>s.sound && !s.caption));
+  assert.throws(()=>checkDirection('BGMを追加して'),/追加音源/);
+  assert.equal(checkDirection('BGMなしでまとめて'),'BGMなしでまとめて');
+});

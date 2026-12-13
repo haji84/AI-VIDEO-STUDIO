@@ -20,6 +20,7 @@ import {createPendingImports} from './pending-imports.mjs';
 import {createResumableImport} from './resumable-import.mjs';
 import {savePickedPhoto} from './photos-store.mjs';
 import {createGooglePhotosImport} from './google-photos.mjs';
+import {directEdit} from './direction.mjs';
 import {openInFinalCut} from './final-cut.mjs';
 import {createSystemBrowserOpener} from './system-browser.mjs';
 const exec=promisify(execFile),HERE=dirname(fileURLToPath(import.meta.url)),ROOT=resolve(HERE,'../..');
@@ -346,11 +347,18 @@ export async function startServer({workspace,port=8765,previewOptions={},googleP
         const finishCancellation=googlePhotos.interrupt();
         await mutationDone;await finishCancellation();await running;send(res,200,state());return;
       }
-      if(req.method!=='POST'||!['/api/import','/api/import/retry','/api/import/resume/start','/api/import/resume/chunk','/api/import/resume/finish','/api/import/resume/discard','/api/google-photos/start','/api/google-photos/import','/api/final-cut','/api/edit','/api/open','/api/undo','/api/redo','/api/render','/api/preview','/api/sync','/api/sync/apply','/api/first-cut','/api/first-cut/apply','/api/relink/prepare','/api/relink/media','/api/relink/open','/api/relink/cancel'].includes(path))fail('見つかりません',404);
+      if(req.method!=='POST'||!['/api/import','/api/import/retry','/api/import/resume/start','/api/import/resume/chunk','/api/import/resume/finish','/api/import/resume/discard','/api/google-photos/start','/api/google-photos/import','/api/direction','/api/final-cut','/api/edit','/api/open','/api/undo','/api/redo','/api/render','/api/preview','/api/sync','/api/sync/apply','/api/first-cut','/api/first-cut/apply','/api/relink/prepare','/api/relink/media','/api/relink/open','/api/relink/cancel'].includes(path))fail('見つかりません',404);
       const finishMutation=beginMutation();
       if(!finishMutation)fail('処理が終わるまでお待ちください',409);
       try{
         if(req.headers['x-aivs-revision']!==String(session.current.revision))fail('REVISION_CONFLICT: 別の画面で更新されています',409);
+        if(path==='/api/direction'){
+          if(process.platform!=='darwin')fail('指示からのFinal Cut Pro編集はMacで利用できます。');
+          const {direction}=await jsonBody(req);
+          const composition=await directEdit({project:session.current,registry,direction});
+          const result=await openInFinalCut({project:composition.edited,registry,folder,mode:'saved',probe});
+          send(res,200,{...result, title:composition.title, shots:composition.shots});return;
+        }
         if(path==='/api/final-cut'){
           const result=await openInFinalCut({project:session.current,registry,folder,mode:url.searchParams.get('mode'),probe});
           send(res,200,result);return;
