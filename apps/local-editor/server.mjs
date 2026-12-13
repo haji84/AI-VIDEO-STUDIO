@@ -354,9 +354,9 @@ export async function startServer({workspace,port=8765,previewOptions={},googleP
         if(req.headers['x-aivs-revision']!==String(session.current.revision))fail('REVISION_CONFLICT: 別の画面で更新されています',409);
         if(path==='/api/direction'){
           if(process.platform!=='darwin')fail('指示からのFinal Cut Pro編集はMacで利用できます。');
-          const {direction,sourceIds,projectId}=await jsonBody(req);
+          const {direction,sourceIds,projectId,cutRange}=await jsonBody(req);
           if(sourceIds!==undefined && projectId!==session.current.projectId)fail('編集中のプロジェクトが変わりました。',409);
-          const composition=await directEdit({project:session.current,registry,direction,sourceIds});
+          const composition=await directEdit({project:session.current,registry,direction,sourceIds,cutRange});
           const result=await openInFinalCut({project:composition.edited,registry,folder,mode:'saved',probe});
           send(res,200,{...result, title:composition.title, shots:composition.shots});return;
         }

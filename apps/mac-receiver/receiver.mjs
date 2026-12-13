@@ -125,15 +125,15 @@ export async function processJob(job, initial, {db,readState=snapshot,ensureRead
   }
   const claimed=db.prepare("INSERT OR IGNORE INTO jobs VALUES(?,'uncertain')").run(job.id);
   if (!claimed.changes) return db.prepare('SELECT status FROM jobs WHERE id=?').get(job.id).status;
-  try { status=await submit(current,job.direction,ids); } catch { status='uncertain'; }
+  try { status=await submit(current,job.direction,ids,job.cutRange); } catch { status='uncertain'; }
   db.prepare('UPDATE jobs SET status=? WHERE id=?').run(status,job.id);
   return status;
 }
 
-async function submitEdit(current,direction,sourceIds) {
+async function submitEdit(current,direction,sourceIds,cutRange) {
   const response=await requestLocal('/api/direction',{method:'POST',signal:AbortSignal.timeout(60*60*1000),
     headers:{'X-AIVS-Token':current.token,'X-AIVS-Revision':String(current.revision),'Content-Type':'application/json'},
-    body:JSON.stringify({direction,sourceIds,projectId:current.projectId})});
+    body:JSON.stringify({direction,sourceIds,projectId:current.projectId,cutRange})});
   if (!response.ok) {
     // Editor errors may contain private directions or paths. Log only fixed categories.
     const message=String((await response.json().catch(()=>({}))).error ?? '');

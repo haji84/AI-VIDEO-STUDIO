@@ -124,7 +124,7 @@ function explicitSourceSpan(text) {
 }
 
 // Keep explicit editorial constraints exact even when the language model paraphrases them.
-export function directionConstraints(direction) {
+export function directionConstraints(direction, cutRange) {
   const normalized = direction.normalize('NFKC');
   const text = normalized.replace(/「[^」]*」|『[^』]*』|"[^"]*"/gu, '');
   const unit = '(\\d+(?:\\.\\d+)?)\\s*(秒|分)';
@@ -153,7 +153,16 @@ export function directionConstraints(direction) {
   const audioClauses = clauses.filter(clause=>mute.test(clause)||audible.test(clause));
   const scopedAudio = audioClauses.some(clause=>scoped.test(clause.replace(/(?:[0-9.:秒分〜~−–—-]+)(?:だけ|のみ)/gu,'')));
   const audioMode = scopedAudio ? 'perShot' : mute.test(text) ? 'mute' : 'source';
-  const span = explicitSourceSpan(text);
+  let span = explicitSourceSpan(text);
+  if (cutRange !== undefined) {
+    if (!cutRange || typeof cutRange !== 'object' || Array.isArray(cutRange) ||
+        !Number.isFinite(cutRange.startSec) || !Number.isFinite(cutRange.endSec) ||
+        cutRange.startSec < 0 || cutRange.endSec <= cutRange.startSec || cutRange.endSec > 14400)
+      throw new Error('編集範囲の開始・終了秒を確認してください。');
+    if (span && (Math.abs(span.start-cutRange.startSec)>1e-7 || Math.abs(span.end-cutRange.endSec)>1e-7))
+      throw new Error('編集指示と指定された素材範囲が一致しません。');
+    span = {start:cutRange.startSec,end:cutRange.endSec};
+  }
   if (span) {
     const length = span.end - span.start;
     if ((count && count !== 1) || (statedTotal !== undefined && Math.abs(statedTotal-length)>1e-7)) {
@@ -168,7 +177,7 @@ export function directionConstraints(direction) {
   const captionPosition = /(?:最初|冒頭|導入)(?:の字幕|のカット)?(?:だけ|のみ|に|は)/u.test(text) ? 'first' :
     /(?:最後|末尾|締め)(?:の字幕|のカット)?(?:だけ|のみ|に|は)/u.test(text) ? 'last' : undefined;
   const wantsCaptions = /字幕|テロップ|タイトルを(?:入|表示)|画面に/u.test(text) || (quoted.length && /(?:入れ|表示)/u.test(text));
-  return {total,count,each,quoted,singleSource,timingMentions:times.length,audioMode,exactStart,fromBeginning,captionsOff,captionPosition,wantsCaptions};
+  return {span,total,count,each,quoted,singleSource,timingMentions:times.length,audioMode,exactStart,fromBeginning,captionsOff,captionPosition,wantsCaptions};
 }
 
 // Recognize only a complete trim instruction. Additional scene or story requirements go to the planner.
@@ -189,9 +198,17 @@ export function openingTrim(direction) {
     seconds:Number(match[3]) * (match[4] === '分' ? 60 : 1)};
 }
 
+// Consume only operations that a plain source cut actually performs. Anything left
+// (even a negated audio edit or a quoted caption) needs the ordinary planner.
+function plainTimedEdit(direction) {
+  const command = direction.normalize('NFKC').replace(/^\s*[-*・]\s*/gmu,'').replace(/\s+/gu,'');
+  const token = /(?:[、。,;!()（）]|FinalCutPro|(?:BGM|効果音)(?:(?:・|と|や|および)(?:BGM|効果音))?(?:の追加|の使用|は追加|を追加|は|を)?(?:なし|無し|不要|しないで|しない)|(?:元(?:の)?|オリジナル(?:の)?)(?:音声|音量|音|オーディオ)|原音|音量|音声|そのまま|変更せず|変えず|変更しない|維持|保持|残し|(?:素材(?:番号)?\d+番?|\d+本目)|\d+(?::\d+){1,2}(?:\.\d+)?|\d+(?:\.\d+)?(?:秒|分)|0(?=[〜~−–—-])|[〜~−–—-]|1カット|ワンカット|新しい|新しく|新規|プロジェクト|タイムライン|トリミング|切り出し|抜き出し|編集|使用|作成|作っ|使っ|区間|のみ|だけ|冒頭|先頭|最初|映像|動画|クリップ|選択した|この|該当|から|まで|ください|間|にする|する|して|し|て|で|を|と|に|の|は|も)/iyu;
+  while (token.lastIndex < command.length) if (!token.test(command)) return false;
+  return true;
+}
+
 // Give an open brief a short, feasible running time; the model determines scene choice and story.
-export function productionConstraints(direction, sheet) {
-  const parsed = directionConstraints(direction);
+export function productionConstraints(direction, sheet, parsed = directionConstraints(direction)) {
   const durations = new Map(sheet.samples.filter(s=>!parsed.singleSource || s.source===parsed.singleSource)
     .map(sample=>[sample.source,sample.duration]));
   if (!durations.size) throw new Error('指示された番号の動画がありません。');
@@ -354,25 +371,28 @@ export function selectedVideos(sources, sourceIds) {
   return selected;
 }
 
-export async function directEdit({project, registry, direction, sourceIds}) {
+export async function directEdit({project, registry, direction, sourceIds, cutRange}) {
   direction = checkDirection(direction);
   const sources = project.sourceRefs.filter(s => s.mediaKind === 'video');
   const selected = selectedVideos(sources, sourceIds);
   if (!selected.length || selected.length > 24) throw new Error('構成に使う動画を1〜24本追加してください。');
+  const parsed = directionConstraints(direction,cutRange);
   const sheet = await prepareFrames(selected.map(s => ({path:registry.get(s.assetId).path, durationSec:s.durationSec})));
   // The thumbnails use per-sheet numbers. The planner and timeline use the project's video numbers.
   for (const sample of sheet.samples) sample.source = sources.indexOf(selected[sample.source-1]) + 1;
-  const trim = openingTrim(direction);
-  if (trim && (trim.source !== undefined || selected.length === 1)) {
-    const sample = sheet.samples.find(s => trim.source === undefined || s.source === trim.source);
+  const {span,singleSource} = parsed;
+  if (span && (singleSource !== undefined || selected.length===1) &&
+      (plainTimedEdit(direction) || openingTrim(direction))) {
+    const sample = sheet.samples.find(s => singleSource === undefined || s.source===singleSource);
     if (!sample) throw new Error('指示された番号の動画がありません。');
-    const title = '冒頭' + trim.seconds + '秒';
-    const draft = {issue:'', title, totalSeconds:trim.seconds, shots:[{frame:sample.id, seconds:trim.seconds,
-      sourceStart:0, role:'冒頭', caption:'', sound:true}]};
-    return compileComposition(project, sources, sheet.samples, draft, directionConstraints(direction));
+    const seconds = span.end-span.start;
+    const title = span.start===0 ? '冒頭'+seconds+'秒' : span.start+'〜'+span.end+'秒';
+    const draft = {issue:'',title,totalSeconds:seconds,shots:[{frame:sample.id,seconds,
+      sourceStart:span.start,role:'指定区間',caption:'',sound:true}]};
+    return compileComposition(project,sources,sheet.samples,draft,parsed);
   }
   const observations = await describeFrames(sheet);
-  const constraints = productionConstraints(direction, sheet);
+  const constraints = productionConstraints(direction,sheet,parsed);
   let correction = '';
   for (let attempt = 0; attempt < 2; attempt++) {
     const draft = await requestComposition(direction, sheet, sources, observations, correction, constraints);

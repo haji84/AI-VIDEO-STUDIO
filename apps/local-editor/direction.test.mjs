@@ -124,3 +124,35 @@ test('explicit source spans constrain the native edit even when a model chooses 
     assert.equal(directionConstraints(text).fromBeginning,false);
   assert.throws(()=>directionConstraints('素材1の0秒から4秒までを使用。合計6秒。'),/完成尺/);
 });
+
+test('directEdit resolves phone range requests without any model and preserves editorial constraints', async t => {
+  const {directEdit}=await import('./direction.mjs');
+  const {mkdtemp,rm}=await import('node:fs/promises');
+  const {tmpdir}=await import('node:os');
+  const {join}=await import('node:path');
+  const {promisify}=await import('node:util');
+  const {execFile}=await import('node:child_process');
+  const temp=await mkdtemp(join(tmpdir(),'aivs-direction-'));
+  t.after(()=>rm(temp,{recursive:true,force:true}));
+  const path=join(temp,'range.mp4');
+  await promisify(execFile)('ffmpeg',['-nostdin','-v','error','-f','lavfi','-i','color=s=32x32:d=7','-c:v','mpeg4',path]);
+  const fetch=t.mock.method(globalThis,'fetch',async()=>{throw Error('Model unavailable');});
+  const registry=new Map([[source.assetId,{path}]]);
+  const run=(direction,cutRange)=>directEdit({project,registry,sourceIds:[source.assetId],direction,cutRange});
+  for(const [text,range,start] of [
+    ['素材1の0秒から4秒までを1カットで新規編集。元の音声と音量はそのまま',undefined,0],
+    ['素材1の00:02〜00:06を1カットで使用。元音声を維持。',{startSec:2,endSec:6},2],
+    ['* 素材1の冒頭0〜4秒を使用\n* 元の音声と音量を維持\n* BGM・効果音の追加なし',undefined,0],
+    ['素材1を1カットで新規編集。元音声はそのまま。',{startSec:2,endSec:6},2]
+  ]) {
+    const result=await run(text,range);
+    assert.deepEqual(result.shots.map(s=>[s.source,s.sourceStart,s.durationSec,s.sound]),[[1,start,4,true]]);
+    assert.deepEqual(result.edited.audioClips.map(a=>[a.bus,a.trimInSec,a.gainDb]),[['source',start,0]]);
+  }
+  assert.equal(fetch.mock.callCount(),0);
+  for (const range of [{startSec:-1,endSec:4},{startSec:2,endSec:2},{startSec:0,endSec:Infinity},null])
+    await assert.rejects(run('素材1を使用。',range),/範囲/);
+  await assert.rejects(run('素材1の0秒から4秒までを使用。',{startSec:2,endSec:6}),/一致/);
+  await assert.rejects(run('素材1の0秒から4秒までを使用し、白い字幕を追加。'),/Ollama/);
+  assert.equal(fetch.mock.callCount(),1);
+});
