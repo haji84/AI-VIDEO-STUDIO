@@ -75,7 +75,11 @@ test('a complete Japanese opening trim identifies its source, starts at zero and
   for (const direction of [
     'Final Cut Proで素材1の冒頭を4秒にして、元の音を残して。',
     '1本目の動画の冒頭4秒を切り出して、元の音声はそのまま残してください。',
-    '元音声を保持して、素材１の最初の４秒間だけを使って。'
+    '元音声を保持して、素材１の最初の４秒間だけを使って。',
+    '素材1の冒頭0〜4秒を使用、元の音声と音量を維持、BGM・効果音の追加なし',
+    '素材1の冒頭0〜4秒を使って。元の音声と音量を維持し、BGM・効果音の追加なしで、Final Cut Proに新しい編集を作って',
+    '* 素材1の冒頭0秒から4秒までを使用する\n* 元の音声と音量をそのまま保持する\n* BGMと効果音は追加しない',
+    '素材１の冒頭０～４秒を使用して。元の音声をそのまま残して。効果音は不要。'
   ]) {
     assert.deepEqual(openingTrim(direction),{source:1,seconds:4});
     const c=directionConstraints(direction);
@@ -84,9 +88,14 @@ test('a complete Japanese opening trim identifies its source, starts at zero and
     assert.equal(result.shots[0].sourceStart,0);
     assert.equal(result.shots[0].durationSec,4);
     assert.equal(result.shots[0].sound,true);
+    assert.deepEqual(result.edited.audioClips.map(a=>[a.bus,a.gainDb,a.trimInSec,a.endSec]),[['source',0,0,4]]);
   }
   assert.deepEqual(openingTrim('この動画の冒頭を０．５秒にして。'),{source:undefined,seconds:0.5});
   for (const brief of ['素材1の冒頭を4秒にして、最後に字幕を入れて。','素材1の冒頭の明るい場面を4秒にして。',
-                       '素材1の冒頭を4秒にして。後半は無音。','素材1の冒頭を4秒にしないで。'])
+                       '素材1の冒頭を4秒にして。後半は無音。','素材1の冒頭を4秒にしないで。',
+                       '素材1の冒頭2〜4秒を使用、元の音声と音量を維持。',
+                       '素材1の冒頭0〜4秒を使用、元の音声を残さないで。',
+                       '素材1の冒頭0〜4秒を使用、BGMなしで効果音だけ加えて。',
+                       '素材1の冒頭0〜4秒を使用、元の音声と音量を半分にして。'])
     assert.equal(openingTrim(brief),undefined);
 });

@@ -126,13 +126,17 @@ export function directionConstraints(direction) {
 
 // Recognize only a complete trim instruction. Additional scene or story requirements go to the planner.
 export function openingTrim(direction) {
-  const clauses = direction.normalize('NFKC').split(/[、。,!！\n]+|\.(?!\d)/u)
-    .map(clause => clause.replace(/\s+/gu,'')).filter(Boolean);
-  const audioClause = /^(?:(?:元の?|オリジナルの?)(?:音声|音|オーディオ)|原音)(?:は|を)?(?:そのまま)?(?:にして|のまま|残し|維持し|保持し|使用し|使っ)?(?:て)?(?:ください)?$/u;
-  const trimClauses = clauses.filter(clause => !audioClause.test(clause));
+  const clauses = direction.normalize('NFKC').split(/[、。,!！;；\n]+|\.(?!\d)/u)
+    .map(clause => clause.trim().replace(/^[-*・]\s*/u,'').replace(/\s+/gu,'')).filter(Boolean);
+  const originalAudio = /^(?:(?:元の?|オリジナルの?)(?:音声|音|オーディオ)|原音)(?:(?:と|・|および)音量)?(?:は|を)?(?:そのまま)?(?:にして|のまま|残し(?:て)?|(?:維持|保持|使用)(?:し(?:て)?|する)?|使って)?(?:ください)?$/u;
+  const noExtraAudio = /^(?:BGM|効果音)(?:(?:・|と|や|および)(?:BGM|効果音))?(?:の追加|の使用|は追加|を追加|は|を)?(?:なし|無し|不要|しない|しません|しないで(?:ください)?)$/iu;
+  const createProjectClause = /^(?:FinalCutPro(?:に|で))?(?:新しい|新規の?)(?:編集|プロジェクト)を(?:作って|作成(?:して|する))(?:ください)?$/iu;
+  const trimClauses = clauses.filter(clause => !originalAudio.test(clause) &&
+    !noExtraAudio.test(clause.replace(/(?:なし|無し)で$/u,'なし')) && !createProjectClause.test(clause));
   if (trimClauses.length !== 1) return;
   const text = trimClauses[0].replace(/^FinalCutProで/iu,'');
-  const match = text.match(/^(?:(?:素材(?:番号)?(\d+)番?|(\d+)本目)(?:の動画)?(?:の|は|を)?|(?:この|選択した)?動画の)?(?:冒頭|先頭|最初)(?:から|の|を)?(\d+(?:\.\d+)?)(秒|分)(?:間)?(?:だけ|のみ)?(?:にして|にする|を使って|を使用して|を切り出し(?:て)?|を抜き出し(?:て)?|にカットして|にトリミングして)?(?:ください)?$/u);
+  // Only a range explicitly starting at zero is equivalent to a trim from the opening frame.
+  const match = text.match(/^(?:(?:素材(?:番号)?(\d+)番?|(\d+)本目)(?:の動画)?(?:の|は|を)?|(?:この|選択した)?動画の)?(?:冒頭|先頭|最初)(?:から|の|を)?(?:0(?:\.0+)?(?:秒)?(?:[〜~−–-]|から))?(\d+(?:\.\d+)?)(秒|分)(?:間|まで)?(?:だけ|のみ)?(?:にして|にする|を使って|を使用(?:して|する)?|を切り出し(?:て)?|を抜き出し(?:て)?|にカットして|にトリミングして)?(?:ください)?$/u);
   if (!match) return;
   return {source:match[1] || match[2] ? Number(match[1] ?? match[2]) : undefined,
     seconds:Number(match[3]) * (match[4] === '分' ? 60 : 1)};
