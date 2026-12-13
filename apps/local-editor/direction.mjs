@@ -116,12 +116,26 @@ export function directionConstraints(direction) {
   const scopedAudio = audioClauses.some(clause=>scoped.test(clause));
   const audioMode = scopedAudio ? 'perShot' : mute.test(text) ? 'mute' : 'source';
   const exactStart = time(text.match(new RegExp(unit+'\\s*(?:地点)?から(?:使|開始|切り|の|\\d|スタート)')));
-  const fromBeginning = /(?:冒頭|先頭|最初)から/u.test(text);
+  const fromBeginning = /(?:冒頭|先頭|最初)から/u.test(text) || Boolean(openingTrim(direction));
   const captionsOff = /(?:字幕|テロップ)(?:は|を)?(?:一切)?(?:なし|無し|不要|入れない|つけない|付けない)/u.test(text);
   const captionPosition = /(?:最初|冒頭|導入)(?:の字幕|のカット)?(?:だけ|のみ|に|は)/u.test(text) ? 'first' :
     /(?:最後|末尾|締め)(?:の字幕|のカット)?(?:だけ|のみ|に|は)/u.test(text) ? 'last' : undefined;
   const wantsCaptions = /字幕|テロップ|タイトルを(?:入|表示)|画面に/u.test(text) || (quoted.length && /(?:入れ|表示)/u.test(text));
   return {total,count,each,quoted,singleSource,timingMentions:times.length,audioMode,exactStart,fromBeginning,captionsOff,captionPosition,wantsCaptions};
+}
+
+// Recognize only a complete trim instruction. Additional scene or story requirements go to the planner.
+export function openingTrim(direction) {
+  const clauses = direction.normalize('NFKC').split(/[、。,!！\n]+|\.(?!\d)/u)
+    .map(clause => clause.replace(/\s+/gu,'')).filter(Boolean);
+  const audioClause = /^(?:(?:元の?|オリジナルの?)(?:音声|音|オーディオ)|原音)(?:は|を)?(?:そのまま)?(?:にして|のまま|残し|維持し|保持し|使用し|使っ)?(?:て)?(?:ください)?$/u;
+  const trimClauses = clauses.filter(clause => !audioClause.test(clause));
+  if (trimClauses.length !== 1) return;
+  const text = trimClauses[0].replace(/^FinalCutProで/iu,'');
+  const match = text.match(/^(?:(?:素材(?:番号)?(\d+)番?|(\d+)本目)(?:の動画)?(?:の|は|を)?|(?:この|選択した)?動画の)?(?:冒頭|先頭|最初)(?:から|の|を)?(\d+(?:\.\d+)?)(秒|分)(?:間)?(?:だけ|のみ)?(?:にして|にする|を使って|を使用して|を切り出し(?:て)?|を抜き出し(?:て)?|にカットして|にトリミングして)?(?:ください)?$/u);
+  if (!match) return;
+  return {source:match[1] || match[2] ? Number(match[1] ?? match[2]) : undefined,
+    seconds:Number(match[3]) * (match[4] === '分' ? 60 : 1)};
 }
 
 // Give an open brief a short, feasible running time; the model determines scene choice and story.
@@ -295,9 +309,18 @@ export async function directEdit({project, registry, direction, sourceIds}) {
   const selected = selectedVideos(sources, sourceIds);
   if (!selected.length || selected.length > 24) throw new Error('構成に使う動画を1〜24本追加してください。');
   const sheet = await prepareFrames(selected.map(s => ({path:registry.get(s.assetId).path, durationSec:s.durationSec})));
-  const observations = await describeFrames(sheet);
   // The thumbnails use per-sheet numbers. The planner and timeline use the project's video numbers.
   for (const sample of sheet.samples) sample.source = sources.indexOf(selected[sample.source-1]) + 1;
+  const trim = openingTrim(direction);
+  if (trim && (trim.source !== undefined || selected.length === 1)) {
+    const sample = sheet.samples.find(s => trim.source === undefined || s.source === trim.source);
+    if (!sample) throw new Error('指示された番号の動画がありません。');
+    const title = '冒頭' + trim.seconds + '秒';
+    const draft = {issue:'', title, totalSeconds:trim.seconds, shots:[{frame:sample.id, seconds:trim.seconds,
+      sourceStart:0, role:'冒頭', caption:'', sound:true}]};
+    return compileComposition(project, sources, sheet.samples, draft, directionConstraints(direction));
+  }
+  const observations = await describeFrames(sheet);
   const constraints = productionConstraints(direction, sheet);
   let correction = '';
   for (let attempt = 0; attempt < 2; attempt++) {

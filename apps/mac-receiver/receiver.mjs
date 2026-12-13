@@ -117,7 +117,9 @@ export async function processJob(job, initial, {db,readState=snapshot,ensureRead
     ids=job.sourceNumbers.length ? job.sourceNumbers.map(n=>current.ids[n-1]) : current.ids;
     if (!ids.length || ids.length>24) throw Error('SOURCE_COUNT');
     await ensureReady();
-  } catch {
+  } catch(error) {
+    const reason=['EDITOR_UPGRADE_REQUIRED','EDITOR_STATE_INVALID','LOCAL_SERVICE_UNAVAILABLE','MODEL_UNAVAILABLE','JOB_INVALID','SOURCE_COUNT'].includes(error.message) ? error.message : 'LOCAL_PRECHECK';
+    console.error('EDIT_FAILED', job.id, reason);
     db.prepare("INSERT OR IGNORE INTO jobs VALUES(?,'failed')").run(job.id);
     return db.prepare('SELECT status FROM jobs WHERE id=?').get(job.id).status;
   }
@@ -132,7 +134,22 @@ async function submitEdit(current,direction,sourceIds) {
   const response=await requestLocal('/api/direction',{method:'POST',signal:AbortSignal.timeout(60*60*1000),
     headers:{'X-AIVS-Token':current.token,'X-AIVS-Revision':String(current.revision),'Content-Type':'application/json'},
     body:JSON.stringify({direction,sourceIds,projectId:current.projectId})});
-  if (!response.ok) return response.status>=500 ? 'uncertain' : 'failed';
+  if (!response.ok) {
+    // Editor errors may contain private directions or paths. Log only fixed categories.
+    const message=String((await response.json().catch(()=>({}))).error ?? '');
+    const known=[
+      [/REVISION_CONFLICT|プロジェクトが変わ/, 'PROJECT_CHANGED'],
+      [/処理が終わるまで/, 'EDITOR_BUSY'],
+      [/書き起こし|追加音源・速度変更/, 'UNSUPPORTED_DIRECTION'],
+      [/コマを読み取れ|解析用のPython/, 'MEDIA_ANALYSIS'],
+      [/Ollama|映像モデル/, 'LOCAL_MODEL'],
+      [/素材.*長さに収まり|動画が短すぎ/, 'SOURCE_DURATION'],
+      [/Final Cut Proを起動/, 'FCP_OPEN']
+    ];
+    const category=known.find(([pattern])=>pattern.test(message))?.[1] ?? 'EDITOR_REJECTED';
+    console.error('EDIT_HTTP', response.status, category);
+    return response.status>=500 || category==='FCP_OPEN' ? 'uncertain' : 'failed';
+  }
   const result=await response.json();
   return Number.isInteger(result.cuts) && result.cuts>0 && result.durationSec>0 ? 'done' : 'uncertain';
 }

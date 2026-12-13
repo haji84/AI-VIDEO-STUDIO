@@ -69,3 +69,24 @@ test('source selection rejects stale IDs and keeps project numbering for a subse
   assert.ok(result.edited.timeline.every(c=>c.sourceId===other.assetId));
   assert.ok(result.shots.every(s=>s.source===2));
 });
+
+test('a complete Japanese opening trim identifies its source, starts at zero and keeps original audio', async () => {
+  const {openingTrim}=await import('./direction.mjs');
+  for (const direction of [
+    'Final Cut Proで素材1の冒頭を4秒にして、元の音を残して。',
+    '1本目の動画の冒頭4秒を切り出して、元の音声はそのまま残してください。',
+    '元音声を保持して、素材１の最初の４秒間だけを使って。'
+  ]) {
+    assert.deepEqual(openingTrim(direction),{source:1,seconds:4});
+    const c=directionConstraints(direction);
+    assert.equal(c.fromBeginning,true);
+    const result=compile({...draft,totalSeconds:4,shots:[{...draft.shots[0],frame:2,sound:false}]},c);
+    assert.equal(result.shots[0].sourceStart,0);
+    assert.equal(result.shots[0].durationSec,4);
+    assert.equal(result.shots[0].sound,true);
+  }
+  assert.deepEqual(openingTrim('この動画の冒頭を０．５秒にして。'),{source:undefined,seconds:0.5});
+  for (const brief of ['素材1の冒頭を4秒にして、最後に字幕を入れて。','素材1の冒頭の明るい場面を4秒にして。',
+                       '素材1の冒頭を4秒にして。後半は無音。','素材1の冒頭を4秒にしないで。'])
+    assert.equal(openingTrim(brief),undefined);
+});
