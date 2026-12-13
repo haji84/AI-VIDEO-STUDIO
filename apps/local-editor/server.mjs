@@ -20,6 +20,7 @@ import {createPendingImports} from './pending-imports.mjs';
 import {createResumableImport} from './resumable-import.mjs';
 import {savePickedPhoto} from './photos-store.mjs';
 import {createGooglePhotosImport} from './google-photos.mjs';
+import {openInFinalCut} from './final-cut.mjs';
 import {createSystemBrowserOpener} from './system-browser.mjs';
 const exec=promisify(execFile),HERE=dirname(fileURLToPath(import.meta.url)),ROOT=resolve(HERE,'../..');
 const openSystemBrowser=createSystemBrowserOpener();
@@ -28,7 +29,7 @@ const maxImportBytes=16*1024**3, importDiskReserve=600*1024**2;
 const fail=(message,status=400)=>{const e=new Error(message);e.status=status;throw e;};
 const exists=async file=>{try{await stat(file);return true;}catch(e){if(e.code==='ENOENT')return false;throw e;}};
 async function jsonBody(req){let bytes=0,parts=[];for await(const chunk of req){bytes+=chunk.length;if(bytes>4*1024**2)fail('編集データが大きすぎます',413);parts.push(chunk);}try{return JSON.parse(Buffer.concat(parts).toString());}catch{fail('編集データを読み込めません');}}
-async function probe(file){
+async function probe(file, forFinalCut=false){
   const python=process.env.AIVS_PYTHON||(process.platform==='win32'?'python':'python3');
   let tools;
   try{tools=JSON.parse((await exec(python,['-m','engine.media_tools','--resolve'],{cwd:ROOT,timeout:15000,maxBuffer:64*1024})).stdout);}
@@ -43,6 +44,12 @@ async function probe(file){
   if(!m||typeof m!=='object'||Array.isArray(m)||!m.format||typeof m.format!=='object'||!Array.isArray(m.streams)||m.streams.some(s=>!s||typeof s!=='object'||Array.isArray(s)))fail('FFPROBE_JSON_SCHEMA: 動画検査の応答形式が不正です');
   const duration=Number(m.format.duration);
   if(!Number.isFinite(duration)||duration<=0||duration>14400)fail('この素材の長さには対応していません');
+  if(forFinalCut){
+    const video=m.streams.find(s=>s.codec_type==='video'&&!s.disposition?.attached_pic);
+    if(!video)fail('映像ストリームを確認できません');
+    return {durationSec:duration,videoSeconds:Number(video.duration)>0?Number(video.duration):duration,
+      width:video.width,height:video.height,rate:video.r_frame_rate,timecode:video.tags?.timecode??m.format.tags?.timecode};
+  }
   return {durationSec:duration,hasAudio:m.streams.some(s=>s.codec_type==='audio'),hasVideo:m.streams.some(s=>s.codec_type==='video')};
 }
 
@@ -249,7 +256,7 @@ export async function startServer({workspace,port=8765,previewOptions={},googleP
   function state(){
     const run=photosAutomation?.projectKey===photosProjectKey()?photosAutomation:undefined;
     const googleState={...googlePhotos.state(photosProjectKey()),...(run?{status:run.status,error:run.error}:{})};
-    return {session:JSON.parse(session.serialize()),sources:session.current.sourceRefs.map(s=>({assetId:s.assetId,label:registry.get(s.assetId).label,mediaKind:s.mediaKind})),pendingImports:pendingImports.views(),resumableImport:resumableImport.view(),googlePhotos:googleState,
+    return {finalCutAvailable:process.platform==='darwin',session:JSON.parse(session.serialize()),sources:session.current.sourceRefs.map(s=>({assetId:s.assetId,label:registry.get(s.assetId).label,mediaKind:s.mediaKind})),pendingImports:pendingImports.views(),resumableImport:resumableImport.view(),googlePhotos:googleState,
       ...(run?.report?{googleImport:run.report}:{}),job,sync:syncManager.state(),firstCut:firstCutManager.state(),preview:previewManager.state()};
   }
   async function transaction(change){const previous=session.serialize();try{await change();await persist();}catch(e){session=EditSession.open(previous);throw e;}}
@@ -339,11 +346,15 @@ export async function startServer({workspace,port=8765,previewOptions={},googleP
         const finishCancellation=googlePhotos.interrupt();
         await mutationDone;await finishCancellation();await running;send(res,200,state());return;
       }
-      if(req.method!=='POST'||!['/api/import','/api/import/retry','/api/import/resume/start','/api/import/resume/chunk','/api/import/resume/finish','/api/import/resume/discard','/api/google-photos/start','/api/google-photos/import','/api/edit','/api/open','/api/undo','/api/redo','/api/render','/api/preview','/api/sync','/api/sync/apply','/api/first-cut','/api/first-cut/apply','/api/relink/prepare','/api/relink/media','/api/relink/open','/api/relink/cancel'].includes(path))fail('見つかりません',404);
+      if(req.method!=='POST'||!['/api/import','/api/import/retry','/api/import/resume/start','/api/import/resume/chunk','/api/import/resume/finish','/api/import/resume/discard','/api/google-photos/start','/api/google-photos/import','/api/final-cut','/api/edit','/api/open','/api/undo','/api/redo','/api/render','/api/preview','/api/sync','/api/sync/apply','/api/first-cut','/api/first-cut/apply','/api/relink/prepare','/api/relink/media','/api/relink/open','/api/relink/cancel'].includes(path))fail('見つかりません',404);
       const finishMutation=beginMutation();
       if(!finishMutation)fail('処理が終わるまでお待ちください',409);
       try{
         if(req.headers['x-aivs-revision']!==String(session.current.revision))fail('REVISION_CONFLICT: 別の画面で更新されています',409);
+        if(path==='/api/final-cut'){
+          const result=await openInFinalCut({project:session.current,registry,folder,mode:url.searchParams.get('mode'),probe});
+          send(res,200,result);return;
+        }
         if(path==='/api/preview'){
           send(res,202,await previewManager.start(await jsonBody(req)));return;
         }else if(path==='/api/relink/prepare'){
