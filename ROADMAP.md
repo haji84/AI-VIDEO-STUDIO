@@ -2,6 +2,10 @@
 
 Evaluation is based on verified, usable product requirements, not number of commits / PRs / AI calls.
 
+- [x] Mac local editor turns Japanese directions and sampled footage into an
+  editable Final Cut Pro sequence with cuts, titles and source audio.
+  [Mac verification](PROJECT_STATE.md#japanese-direction-to-final-cut-pro-on-mac)
+
 ## Issue #67 — direct Google Photos intake
 
 - [x] Reuse the existing Picker OAuth/editor path and check current official retrieval rules.

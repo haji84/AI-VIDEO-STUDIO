@@ -1,11 +1,48 @@
 # AI VIDEO STUDIO | Project State
 
-Updated: 2026-12-13 JST
+Updated: 2026-12-14 JST
 Product identity: independent repository, not GORIQ.
 Version label: v0.3.1 design and prototype.
 Production release: **NO**.
 Public video-editing product deployment: **NO**. A static, public GitHub Pages **device diagnostic page only** is deployed from the separate `gh-pages` branch; no source-media upload is implemented.
 Subscription / billing: deferred.
+
+## Japanese direction to Final Cut Pro on Mac
+
+Initial estimate on 2026-12-13 at 23:40 JST: 20–40 minutes elapsed. The
+lead owns local sampled-frame inspection, constrained Japanese planning and
+the UI (10–25 minutes), followed by actual model, native project and media
+acceptance (10–15 minutes). Existing Qwen vision weights, Ollama and Final
+Cut Pro are installed. Memory admission is zero additional agents. Accept
+a composition grounded in the registered videos, editable cuts, captions and
+source audio, different results for different directions, actionable failure
+and a real local playback/export. Owner intervention and spend target zero.
+
+**MacBook live acceptance, 2026-12-14 JST.** Candidate
+`caf5ceb1957e6db97c00ad830ec7576750ccc053` passed four real Chrome editing
+requests on the existing Google Photos workspace. An open-ended teaser
+produced three distinct shots in six seconds. A two-scene direction produced
+two distinct source ranges in six seconds. A three-part brief produced three
+three-second cuts, the specified native Japanese title only on the opening,
+and source audio throughout. A fourth direction produced a four-second silent
+opening shot with a different editable title. The existing editor project
+stayed at revision 3. Final Cut Pro 12.3 opened the three-part sequence, and
+its native export decoded all 216 frames with non-silent stereo audio
+(peak −13.7 dB). The four XML files passed Apple's installed DTD. Hashes and
+Mac verification receipts are held in the private evidence directory.
+
+Mac editor suite: 135 passed, 11 skipped, zero failed. Briefs and sampled
+frames were processed using two preinstalled local models. Up to 24 sampled
+frames across 1–24 sources inform each edit. Scene identification is
+approximate, particularly for brief events between samples. The supported
+operations are cuts, static titles, and linked source sound or mute. Spoken
+word search, transcription, extra soundtracks and speed effects are outside
+this path. Open briefs get a short running time based on pace. Model probes
+exposed duration, mute, trim and duplicate-selection errors, corrected before
+final acceptance. First working native cut at about 10 minutes, final real
+acceptance about 20 minutes elapsed. Additional owner prompts and spend were
+zero. Aggregate tokens and a separate source reviewer were unavailable;
+independent output verification used Final Cut Pro, the DTD and FFmpeg.
 
 ## Mac Final Cut Pro automation
 

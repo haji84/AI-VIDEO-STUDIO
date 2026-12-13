@@ -1,6 +1,12 @@
 # AI VIDEO STUDIO — Work continuation checkpoint
-Updated: 2026-12-13 JST
+Updated: 2026-12-14 JST
 Status: IN_PROGRESS. Physical ZBook, physical MacBook and Windows runner with generated media are TESTED_SYNTHETIC.
+
+**MacBook Japanese edit directions.** The Mac editor creates new Final Cut Pro
+projects from written directions and sampled local videos. The implementation
+is `caf5ceb1957e6db97c00ad830ec7576750ccc053`. See the Japanese direction
+section of [project state](../../PROJECT_STATE.md) for actual local model,
+playback and export checks and supported operations.
 
 **MacBook Final Cut Pro, 2026-12-13 JST.** Source
 `fb4819a8cc3e13a6cb954e5ba9f5d5af36029336` on Draft #51 passed real
