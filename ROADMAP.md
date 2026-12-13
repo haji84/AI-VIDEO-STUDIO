@@ -2,6 +2,18 @@
 
 Evaluation is based on verified, usable product requirements, not number of commits / PRs / AI calls.
 
+## Issue #67 — direct Google Photos intake
+
+- [x] Reuse the existing Picker OAuth/editor path and check current official retrieval rules.
+- [x] Implement bounded retry, per-item/byte progress, persistent content deduplication,
+  separately stored photos and official private phone-selection link (targeted tests).
+- [x] Run Mac Chrome with synthetic provider responses through edit/export/full replay/restart.
+- [ ] Complete owner policy/credential consent and live Desktop OAuth on Mac.
+- [ ] Verify real one-video and multiple/photo intake, repeated-selection deduplication,
+  live recovery and local editing/export without Drive.
+- [ ] Independently review the candidate and verify Windows and phone separately.
+- [ ] Finish owner-usable operational setup; preserve Draft #51 and no-main-merge boundary.
+
 ## Current Issue #37 Gate A — 2026-11-27 JST
 
 - [x] Reproduce main-equivalent missing ffprobe/invalid JSON failures; share tool discovery and bounded response validation.

@@ -18,7 +18,7 @@ const input=join(temp,'練習用動画.mp4');
 const priorMediaDir=process.env.AIVS_FFMPEG_DIR;
 const errors=[];
 let app, browser, googleAuth, phase='offline-entry', selected=false, deleted=false, polled=0, fetched=0;
-let localSourceHash;
+let localSourceHash, selectedFile=input;
 
 const fixture = {client:{clientId:'fixture.apps.googleusercontent.com'},
   openExternal:async url=>{googleAuth = new URL(url);},
@@ -38,7 +38,7 @@ const fixture = {client:{clientId:'fixture.apps.googleusercontent.com'},
     ]});
     if(url.href==='https://lh3.googleusercontent.com/p/fixture=dv'){
       fetched++;
-      return new Response(await readFile(join(temp,'練習用動画.mp4')),{headers:{'Content-Type':'video/mp4'}});
+      return new Response(await readFile(selectedFile),{headers:{'Content-Type':'video/mp4'}});
     }
     assert.fail(`unexpected fixture request ${url.hostname}${url.pathname}`);
   },
@@ -150,6 +150,9 @@ try{
   assert.equal(hash(await download(page,join(temp,'replayed.mp4'))),hash(bytes));
 
   phase='background-import-preserves-caption-in-progress';
+  selectedFile=join(temp,'second-video.mp4');
+  await exec(tools.ffmpeg,['-v','error','-f','lavfi','-i','testsrc2=s=320x180:r=24:d=4','-f','lavfi','-i',
+    'sine=frequency=660:sample_rate=48000:duration=4','-c:v','libx264','-c:a','aac','-shortest',selectedFile]);
   await page.goto('about:blank');await app.close();app=undefined;
   selected=false;
   app=await startServer({workspace,port:0,googlePhotosOptions:fixture});

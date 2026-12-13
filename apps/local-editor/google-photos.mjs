@@ -71,19 +71,21 @@ async function discard(response) {
   await response.body?.cancel().catch(() => {});
 }
 
-export async function createGooglePhotosImport({clientFile, client, request = fetch, openExternal} = {}) {
+export async function createGooglePhotosImport({clientFile, client, request = fetch, openExternal, retryDelayMs = 1000} = {}) {
   let credentials = client;
   let setup = 'SETUP_REQUIRED';
   if (client === undefined && clientFile) {
     try { credentials = await loadClient(clientFile); } catch { setup = 'SETUP_INVALID'; }
   }
   if (credentials) setup = validClient(credentials) ? (openExternal ? 'READY' : 'UNAVAILABLE') : 'SETUP_INVALID';
-  let flow;
+  let flow, lastProgress;
 
   const authHeader = entry => ({Authorization: `Bearer ${entry.accessToken}`});
   const sessionUrl = entry => `${pickerApi}/sessions/${encodeURIComponent(entry.sessionId)}`;
   const expires = entry => Date.now() >= entry.expiresAt;
-  const state = projectKey => ({phase: flow && flow.projectKey === projectKey ? (expires(flow) ? 'EXPIRED' : flow.phase) : setup});
+  const state = projectKey => ({phase: flow && flow.projectKey === projectKey ? (expires(flow) ? 'EXPIRED' : flow.phase) : setup,
+    ...(flow?.projectKey===projectKey&&flow.phase==='SELECTING'&&!expires(flow)?{pickerUrl:flow.pickerUrl}:{}),
+    ...(lastProgress?.projectKey===projectKey?{progress:{...lastProgress.value}}:{})});
   const signalFor = (entry, timeout) => AbortSignal.any([entry.controller.signal, AbortSignal.timeout(timeout)]);
 
   async function googleRequest(url, options) {
@@ -139,6 +141,7 @@ export async function createGooglePhotosImport({clientFile, client, request = fe
     const entry = {projectKey, maxCount, draftMode, secretState, verifier, redirectUri, phase: 'AUTHORIZING',
       controller: new AbortController(), expiresAt: Date.now() + authorizationMs};
     flow = entry;
+    lastProgress = {projectKey, value:{total:0,completed:0,receivedBytes:0,totalBytes:null,attempt:0}};
     const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
     url.search = new URLSearchParams({client_id: credentials.clientId, redirect_uri: redirectUri,
       response_type: 'code', scope, state: secretState, access_type: 'online', code_challenge_method: 'S256',
@@ -195,6 +198,7 @@ export async function createGooglePhotosImport({clientFile, client, request = fe
       entry.nextPollAt = Date.now() + (secondsToMs(session.pollingConfig?.pollInterval) ?? 0);
       const pollTimeout = secondsToMs(session.pollingConfig?.timeoutIn);
       if (pollTimeout !== undefined) entry.pollUntil = Date.now() + pollTimeout;
+      entry.pickerUrl=pickerUrl.href;
       entry.phase = 'SELECTING';
       return {pickerUrl: pickerUrl.href, draftMode: entry.draftMode};
     } catch (error) {
@@ -227,15 +231,17 @@ export async function createGooglePhotosImport({clientFile, client, request = fe
     }
   }
 
-  async function downloadVideo(entry, media, receive) {
+  async function downloadMedia(entry, media, receive, kind = 'video') {
     const base = checkedHttps(media.baseUrl);
     if (!mediaHost.test(base.hostname)) fail('Google フォトの動画の取得先を確認できませんでした。', 502);
-    base.pathname += '=dv';
+    base.pathname += kind === 'photo' ? '=d' : '=dv';
     let url = base;
     const signal = signalFor(entry, videoTimeoutMs);
     for (let redirects = 0; redirects <= 4; redirects++) {
       const headers = {'Accept-Encoding': 'identity', ...(url.origin === base.origin ? authHeader(entry) : {})};
-      const response = await googleRequest(url, {headers, signal, redirect: 'manual'});
+      let response;
+      try { response = await request(url, {headers, signal, redirect: 'manual'}); }
+      catch { throw Object.assign(new Error('Google フォトに接続できませんでした。再試行してください。'),{status:502,retryable:true}); }
       try {
         if (redirectStatuses.has(response.status)) {
           const location = response.headers.get('location');
@@ -246,9 +252,10 @@ export async function createGooglePhotosImport({clientFile, client, request = fe
           url = next;
           continue;
         }
-        if (response.status !== 200 || !response.body) fail('Google フォトから動画を取得できませんでした。選択し直してください。', 502);
+        if (response.status !== 200 || !response.body) throw Object.assign(new Error('Google フォトから素材を取得できませんでした。再試行するか選択し直してください。'),
+          {status:502,retryable:[408,429,500,502,503,504].includes(response.status)});
         const type = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
-        if (type && !type.startsWith('video/') && type !== 'application/octet-stream') {
+        if (type && !(kind==='photo'?type.startsWith('image/'):type.startsWith('video/')) && type !== 'application/octet-stream') {
           fail('Google フォトから動画データを取得できませんでした。', 502);
         }
         const encoding = response.headers.get('content-encoding');
@@ -256,8 +263,16 @@ export async function createGooglePhotosImport({clientFile, client, request = fe
         // The Picker supplies a high-quality video rendition via =dv.
         const filename = typeof media.filename === 'string' && media.filename
           ? media.filename.replace(/[\x00-\x1f\x7f]/g, ' ').slice(0, 160) : 'Google フォトの動画.mp4';
-        const extension = type === 'video/webm' ? '.webm' : type === 'video/x-matroska' ? '.mkv' : type === 'video/quicktime' ? '.mov' : '.mp4';
-        return await receive({label: filename, extension, body: response.body, length});
+        const photoExtensions={'image/jpeg':'.jpg','image/png':'.png','image/webp':'.webp','image/heic':'.heic','image/heif':'.heif','image/gif':'.gif','image/avif':'.avif'};
+        if(kind==='photo'&&!photoExtensions[type])fail('この写真形式には対応していません。',415);
+        const extension = kind==='photo'?photoExtensions[type]:type === 'video/webm' ? '.webm' : type === 'video/x-matroska' ? '.mkv' : type === 'video/quicktime' ? '.mov' : '.mp4';
+        const progress=lastProgress.value;progress.receivedBytes=0;progress.totalBytes=length===null?null:Number(length);
+        async function* networkBody(){
+          try{for await(const chunk of response.body)yield chunk;}
+          catch{throw Object.assign(new Error('素材の通信が中断されました。再試行してください。'),{status:502,retryable:true});}
+        }
+        return await receive({kind,label: filename, extension, body: networkBody(), length,
+          onProgress:bytes=>{progress.receivedBytes+=bytes;}});
       } finally { await discard(response); }
     }
     fail('Google フォトの動画の取得先を確認できませんでした。', 502);
@@ -325,20 +340,29 @@ export async function createGooglePhotosImport({clientFile, client, request = fe
 
   async function importPicked(entry, receive) {
     const report = {imported: 0, pending: 0, photosSkipped: 0, videosSkipped: 0, failed: 0};
-    for (const item of await listPicked(entry)) {
+    const items=await listPicked(entry);
+    const progress=lastProgress.value;progress.total=items.length;
+    for (const item of items) {
       if (entry.controller.signal.aborted) break;
-      if (item.type !== 'VIDEO') { report.photosSkipped++; continue; }
-      if (item.mediaFile?.mediaFileMetadata?.videoMetadata?.processingStatus !== 'READY') {
-        report.videosSkipped++; continue;
+      if (!['VIDEO','PHOTO'].includes(item.type)||!item.mediaFile?.baseUrl) { report.photosSkipped++; progress.completed++; continue; }
+      if (item.type==='VIDEO' && item.mediaFile?.mediaFileMetadata?.videoMetadata?.processingStatus !== 'READY') {
+        report.videosSkipped++; progress.completed++; continue;
       }
       try {
-        const result = await downloadVideo(entry, item.mediaFile, receive);
-        report[result]++;
+        let result;
+        for(let attempt=1;attempt<=3;attempt++){
+          progress.attempt=attempt;
+          try{result=await downloadMedia(entry,item.mediaFile,receive,item.type==='PHOTO'?'photo':'video');break;}
+          catch(error){if(!error.retryable||attempt===3||entry.controller.signal.aborted)throw error;
+            await delay(retryDelayMs*attempt,undefined,{signal:entry.controller.signal});}
+        }
+        if(!['imported','pending','photosImported','duplicates'].includes(result))fail('素材の保存結果を確認できません。',502);
+        report[result]=(report[result]??0)+1;
       } catch (error) {
         if (entry.controller.signal.aborted) break;
         report.failed++;
-        report.error ??= error.status ? error.message : '動画を作業フォルダに保存できませんでした。';
-      }
+        report.error ??= error.status ? error.message : '素材を作業フォルダに保存できませんでした。';
+      } finally {progress.completed++;}
     }
     return report;
   }

@@ -1,11 +1,38 @@
 # AI VIDEO STUDIO | Project State
 
-Updated: 2026-11-27 JST
+Updated: 2026-12-13 JST
 Product identity: independent repository, not GORIQ.
 Version label: v0.3.1 design and prototype.
 Production release: **NO**.
 Public video-editing product deployment: **NO**. A static, public GitHub Pages **device diagnostic page only** is deployed from the separate `gh-pages` branch; no source-media upload is implemented.
 Subscription / billing: deferred.
+
+## Issue #67 — Google Photos direct intake (2026-12-13 JST)
+
+**IMPLEMENTING; live account acceptance blocked by owner policy consent.**
+Reuse Draft #51; no new PR or main merge. Existing Photos API is enabled, but
+Auth registration remains at the user-data-policy agreement. Mac Desktop OAuth
+file is absent. No live Photos material has been acquired in this run.
+Added bounded transient retries (including interrupted response bodies), item/byte
+progress, content deduplication retaining separate video/audio roles, local photo
+storage under `photos`, and private official Picker-link handoff to a phone.
+Video download is Google's high-quality transcode; original bytes are not promised.
+Photo download excludes location metadata. Originals are never modified.
+Targeted 18 cases pass. Full editor regression: 127 pass, 11 platform skips,
+zero failures. Mac Chrome fixture acceptance passed import, reviewed
+first cut, captioned H.264/AAC export, full decode/playback and restart SHA readback.
+These are synthetic Google responses, not live account evidence. Windows and
+phone physical acceptance for this candidate are NOT_RUN. Independent review
+is deferred: installed admission repeatedly returned zero children due to memory.
+Everyday launcher is running at loopback port 8765, using the existing home data
+folder; an orphaned lock was preserved as a backup after confirming no editor
+process. No new network exposure, billing, account, deployment or background job.
+Exact next step: owner confirms the prepared policy agreement; finish Desktop
+OAuth setup with required action-time credential permission, then owner sign-in
+and selection of one short authorized video, followed by multiple and phone tests.
+Private local logs/source hashes: sibling `AI-VIDEO-STUDIO-macOS-evidence/2026-12-13/issue67`.
+Candidate source manifest SHA256:
+`9d0e1ae1b9ec54defdda973b4b1d51af20c6d287b9d1aa433e87aec08b9d0c5f`.
 
 ## Local video upload continuation (2026-11-27 JST)
 

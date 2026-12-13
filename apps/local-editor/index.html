@@ -8,8 +8,9 @@
 <section id="source-relink" hidden></section><section id="resumable-import" hidden></section><section id="pending-imports" hidden></section>
 <section><div class="row"><label>動画を追加<input id="video-files" type="file" multiple accept="video/mp4,video/quicktime,.mkv,.webm"></label><label>名前<input id="project-name" maxlength="160"></label></div><p class="muted">素材はこのPC内の専用フォルダに保存します。元ファイルは変更しません。</p>
 <details id="google-photos"><summary>Google フォトから追加</summary>
-<p>AI VIDEO STUDIO は、Google フォトで選んだ動画を読み取り、この PC の作業フォルダにコピーします。編集と書き出しはこの PC 内で行います。</p>
+<p>AI VIDEO STUDIO は、Google フォトで選んだ写真・動画を読み取り、この PC の作業フォルダにコピーします。編集と書き出しはこの PC 内で行います。</p>
 <p id="google-photos-status" class="muted" role="status"></p>
+<div id="google-photos-phone" hidden><label>スマホで選ぶための一時リンク<input id="google-photos-picker-url" readonly aria-label="スマホ用Googleフォト選択リンク"></label><p class="muted">このリンクを自分のスマホへ送り、同じ Google アカウントで素材を選んで「完了」を押すと、この PC に取り込みます。リンクは他人へ共有しないでください。PC のアプリは起動したままにします。</p></div>
 <div class="tools"><button id="google-photos-start" class="primary" hidden>Google フォトで選んで下書きを作る</button><button id="google-photos-cancel" hidden>取り込みをキャンセル</button></div>
 <div class="tools"><a class="file-label" href="https://photos.google.com/" target="_blank" rel="noopener noreferrer">Google フォトを開く</a><button id="google-photos-local">ダウンロードした動画を追加して下書きを作る</button><input id="google-photos-files" type="file" multiple accept="video/mp4,video/quicktime,.mkv,.webm" hidden></div>
 </details></section>
@@ -131,9 +132,11 @@ function showGooglePhotos(){
   SETUP_REQUIRED:'直接取り込みには初回の Google 接続設定が必要です。今すぐ使う場合は、Google フォトで動画を選び、メニューからダウンロードして追加してください。',
   SETUP_INVALID:'この PC のデスクトップ OAuth 設定ファイルを確認してください。ダウンロードした動画はすぐに追加できます。',
   UNAVAILABLE:'この端末ではダウンロードした Google フォトの動画を追加できます。',
-  READY:'Google の画面で動画を選び、「完了」を押すと取り込みと下書き作成が始まります。',
+  READY:'Google の画面で写真・動画を選び、「完了」を押すと取り込みと下書き作成が始まります。',
   EXPIRED:'選択の有効期限が切れました。動画を選び直してください。',
  };
+ $('google-photos-phone').hidden=!google.pickerUrl;
+ $('google-photos-picker-url').value=google.pickerUrl??'';
  const result=state.googleImport;
  const skipped=result?result.photosSkipped+result.videosSkipped:0;
  const draftMessages={STARTED:'自動編集の候補は下の「自動編集の下書き候補」で確認できます。',
@@ -141,14 +144,17 @@ function showGooglePhotos(){
   UNAVAILABLE:'下書きを開始できませんでした。下の「自動編集の下書き候補」で条件を確認してください。'};
  const resultMessage=result?[
   `動画を ${result.imported} 本追加しました。`,result.pending?`${result.pending} 本は検査待ちから再試行できます。`:'',
-  skipped?'写真と Google で処理中・再生不可の動画は対象外です。':'',
+  result.photosImported?`写真を ${result.photosImported} 枚、作業フォルダの photos に保存しました。写真は動画タイムラインには追加しません。`:'',
+  result.duplicates?`${result.duplicates} 件は取得済みと同じ内容のため追加を省略しました。`:'',
+  skipped?'未対応の素材・Google で処理中の動画は対象外です。':'',
   result.failed?`${result.failed} 本の取得に失敗しました。${result.error??''}`:'',
   draftMessages[result.draft]??'',
  ].join(''):'';
  const progress={WAITING_FOR_EDITOR:'選択した動画を受け取りました。現在の編集処理の完了を待っています。',
   IMPORTING:'選んだ動画をこの PC に取り込んでいます。',STARTING_DRAFT:'取り込みが完了し、下書き作成を始めています。'};
  $('google-photos-status').textContent=active
-  ? (progress[google.status]??'Google フォトで動画を選び、「完了」を押してください。')
+  ? (progress[google.status]??'Google フォトで写真・動画を選び、「完了」を押してください。')
+    +(google.status==='IMPORTING'&&google.progress?` ${google.progress.completed}/${google.progress.total} 件完了・${(google.progress.receivedBytes/1024**2).toFixed(1)}${google.progress.totalBytes===null?'': '/'+(google.progress.totalBytes/1024**2).toFixed(1)} MB（試行 ${google.progress.attempt}/3）`:'')
   : (localGoogleMessage||google.error||resultMessage||messages[phase]||'');
  if(active)watchGooglePhotos();
 }

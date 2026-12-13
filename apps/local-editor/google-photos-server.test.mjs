@@ -49,12 +49,12 @@ test('Google Photos setup is optional and sends no requests at startup or on an 
   assert.equal(networkCalls, 0);
 });
 
-async function syntheticVideo(t) {
+async function syntheticVideo(t,frequency=440) {
   const fixtures = await mkdtemp(join(tmpdir(), 'aivs-photos-fixture-'));
   t.after(() => rm(fixtures, {recursive: true, force: true}));
   const videoFile = join(fixtures, 'fixture.mp4');
   await exec('ffmpeg', ['-v','error','-f','lavfi','-i','testsrc2=s=160x90:r=24:d=2',
-    '-f','lavfi','-i','sine=frequency=440:sample_rate=48000:duration=2',
+    '-f','lavfi','-i',`sine=frequency=${frequency}:sample_rate=48000:duration=2`,
     '-c:v','libx264','-c:a','aac','-shortest',videoFile]);
   return readFile(videoFile);
 }
@@ -80,7 +80,7 @@ test('a picked video becomes an editable local asset through the Google OAuth an
       }
       if (url.hostname === 'photospicker.googleapis.com') assert.equal(headers.get('authorization'), `Bearer ${token}`);
       if (url.pathname === '/v1/sessions') {
-        assert.equal(JSON.parse(options.body).pickingConfig.maxItemCount, '100');
+        assert.ok(['100','99'].includes(JSON.parse(options.body).pickingConfig.maxItemCount));
         return Response.json({id: 'fixture-session', pickerUri: 'https://photos.google.com/picker/fixture',
           expireTime: new Date(Date.now() + 300000).toISOString(), mediaItemsSet: false});
       }
@@ -139,6 +139,14 @@ test('a picked video becomes an editable local asset through the Google OAuth an
   assert.deepEqual(calls.at(-1), ['DELETE','photospicker.googleapis.com','/v1/sessions/fixture-session']);
   assert.doesNotMatch(JSON.stringify(state), /fixture-secret|test-google-access-token|lh3\.googleusercontent/);
   assert.equal((await call('/api/google-photos/import', 'POST', state.session.project.revision)).status, 409);
+  assert.equal((await call('/api/google-photos/start','POST',state.session.project.revision)).status,200);
+  callback.searchParams.set('state',permissionUrl.searchParams.get('state'));
+  assert.equal((await fetch(callback,{redirect:'manual'})).status,303);
+  const repeated=await (await call('/api/google-photos/import','POST',state.session.project.revision)).json();
+  assert.equal(repeated.googleImport.duplicates,1);
+  assert.equal(repeated.session.project.sourceRefs.length,1);
+  assert.equal((await readdir(join(workspace,'assets'))).length,1);
+
 });
 
 function digestForPkce(verifier) {
@@ -274,12 +282,12 @@ test('a Picker selection is held to the project open when it was requested', {ti
 });
 
 test('automatic editing does not create a draft using only the project’s previous camera', {timeout:5000}, async t => {
-  const bytes=await syntheticVideo(t);
+  const bytes=await syntheticVideo(t),existing=await syntheticVideo(t,660);
   let previous;
   const {call}=await pickerSession(t,{
     draftMode:'training',downloads:()=>new Response(bytes,{headers:{'Content-Type':'video/mp4'}}),
     prepare:async({app})=>{
-      const response=await fetch(app.url+'/api/import?kind=video',{method:'POST',body:bytes,
+      const response=await fetch(app.url+'/api/import?kind=video',{method:'POST',body:existing,
         headers:{'X-AIVS-Token':app.token,'X-AIVS-Revision':'0','X-File-Name':'existing.mp4'}});
       assert.equal(response.status,200);
       previous=(await response.json()).session.project;
@@ -314,4 +322,20 @@ test('reopening before Google sign-in permits a new selection and rejects the ol
   assert.equal((await fetch(callback,{redirect:'manual'})).status,400);
   assert.equal((await call('/api/google-photos/start?draftMode=training','POST',reopened.session.project.revision)).status,200);
   assert.equal(started.length,2);
+});
+
+test('a video selected for editing is not suppressed by an existing audio-role copy of the same bytes',async t=>{
+ const video=await syntheticVideo(t),master=await syntheticVideo(t,880);
+ const {call}=await pickerSession(t,{downloads:()=>new Response(video,{headers:{'Content-Type':'video/mp4'}}),prepare:async({app})=>{
+  let revision=0;
+  for(const [kind,body] of [['video',master],['bgm',video]]){
+   const response=await fetch(app.url+'/api/import?kind='+kind,{method:'POST',body,
+    headers:{'X-AIVS-Token':app.token,'X-AIVS-Revision':String(revision),'X-File-Name':'fixture.mp4'}});
+   assert.equal(response.status,200);revision=(await response.json()).session.project.revision;
+  }
+  return revision;
+ }});
+ const before=await (await call('/api/state')).json();
+ const result=await (await call('/api/google-photos/import','POST',before.session.project.revision)).json();
+ assert.equal(result.googleImport.imported,1);assert.equal(result.session.project.sourceRefs.filter(s=>s.mediaKind==='video').length,2);
 });

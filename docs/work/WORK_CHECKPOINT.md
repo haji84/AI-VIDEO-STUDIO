@@ -103,6 +103,47 @@ repository `.venv` work from a system-only launch PATH. A normal synthetic
 one-input edit, Japanese-captioned MP4, full playback, restart hash readback,
 and the separate two-input recovery flow passed. [MacBook launch evidence](../validation/MACOS_LOCAL_EDITOR_2026-11-24.md)
 
+## Issue #67 — Google Photos direct intake (2026-12-13 JST)
+
+Owner authorized implementation, Mac runtime acceptance and operational setup; no
+additional charges, no Drive dependency, no main merge. Reuse Draft #51 at
+`eb13d36`. Latest main remains `e1bf222`. Existing Photos tests are simulated;
+live OAuth/video/multiple/duplicate/retry/edit acceptance remains NOT_RUN.
+Plan: (1) existing Desktop OAuth + one owner-selected real video; (2) extend
+existing intake for progress, durable duplicate protection and bounded retry,
+photos saved locally, phone Picker handoff; (3) actual multiple import/edit/export
+and platform-specific verification; (4) independent review and ready-to-use launch.
+Initial estimate: core 20–50 min after owner consent/selection; hardening and
+Mac acceptance 45–120 min, medium confidence. Windows/phone physical evidence
+depends on reachable devices; no invented completion schedule. Lead owns
+apps/local-editor and existing state files. Preflight recommends zero children
+(memory cap); implement solo and recheck admission for independent review.
+Existing Photos API enabled; Auth branding not yet configured. Prepared existing
+project registration up to user-data-policy agreement, awaiting action-time
+owner confirmation. Mac OAuth file absent. Never record credentials/private
+media publicly. API =dv is a high-quality transcode, not original-byte proof.
+Implementation approach uses existing Node server, browser and local storage;
+no new platform/service/dependencies. Tests first for retry/progress/dedup,
+then existing Photos HTTP/browser/regression tests; real acceptance separate.
+Tokens unavailable; elapsed and retry counts will be recorded from observed runs.
+Local implementation and targeted 18 cases pass. Mac Chrome synthetic provider
+acceptance produces a fully decoded/replayed H.264/AAC MP4 and restart SHA match;
+raw receipts are outside Git in the sibling macOS evidence directory for 2026-12-13/issue67.
+Source manifest SHA256 `9d0e1ae1b9ec54defdda973b4b1d51af20c6d287b9d1aa433e87aec08b9d0c5f`.
+Initial regression failure was a test subprocess using system Python without numpy;
+retesting with the existing `.venv/bin` PATH passed. New dedup correctly rejected
+the browser fixture's repeated identical video; use a distinct synthetic second
+camera to retain that test's intended unsaved-caption coverage. A cross-role
+dedup defect was reproduced and corrected (one production corrective rework).
+Full local-editor regression: 138 cases, 127 pass, 11 platform skips, zero failures
+in 28.178 s with the existing project venv on PATH. Browser account is signed in; policy confirmation
+was requested in chat and remains pending. No new legal/credential agreement was
+submitted. Actual Photos/Windows/phone and independent review remain NOT_RUN.
+Resource preflight still admits zero children. No private content entered Git.
+The everyday editor is running via `start-mac.command --no-open-browser` on port
+8765; final source was loaded by graceful restart of only that owned process.
+
+
 ## Windows runner checkpoint — 2026-11-24 JST
 
 Tracking [Issue #37](https://github.com/haji84/AI-VIDEO-STUDIO/issues/37) and

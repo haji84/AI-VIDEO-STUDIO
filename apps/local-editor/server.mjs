@@ -18,6 +18,7 @@ import {createSourceRelinkManager} from './source-relink.mjs';
 import {createPreviewManager} from './preview-job.mjs';
 import {createPendingImports} from './pending-imports.mjs';
 import {createResumableImport} from './resumable-import.mjs';
+import {savePickedPhoto} from './photos-store.mjs';
 import {createGooglePhotosImport} from './google-photos.mjs';
 import {createSystemBrowserOpener} from './system-browser.mjs';
 const exec=promisify(execFile),HERE=dirname(fileURLToPath(import.meta.url)),ROOT=resolve(HERE,'../..');
@@ -107,7 +108,7 @@ export async function startServer({workspace,port=8765,previewOptions={},googleP
   function requireImportSpace(){
     if(remainingImports()<=0)fail('素材数の上限は100本です（検査待ちを含む）');
   }
-  async function recordImport({kind,label,extension,body,length}){
+  async function recordImport({kind,label,extension,body,length,onProgress,deduplicate=false}){
     requireImportSpace();
     if(!mediaExtensions.has(extension))fail('MP4/MOVなどへ変換した素材を選んでください');
     const declared=length===null?null:Number(length);
@@ -122,7 +123,7 @@ export async function startServer({workspace,port=8765,previewOptions={},googleP
       const handle=await open(staged,'wx',0o600);created=true;
       try{
         for await(const chunk of body){
-          received+=chunk.byteLength;
+          received+=chunk.byteLength;onProgress?.(chunk.byteLength);
           if(declared!==null&&received>declared)fail('素材サイズが一致しません');
           if(received>maxImportBytes)fail('素材のサイズに対応していません',413);
           if(received>available)fail('保存先の空き容量が不足しています');
@@ -136,7 +137,14 @@ export async function startServer({workspace,port=8765,previewOptions={},googleP
         await handle.sync();
       }finally{await handle.close();}
       if(!received||(declared!==null&&received!==declared))fail('素材の読み込みが中断されました');
-      await pendingImports.record({uploadId,kind,label:label.slice(0,160),file,bytes:received,sha256:await hashFile(staged)});
+      const sha256=await hashFile(staged);
+      if(deduplicate){
+        const duplicate=[...registry.values()].find(entry=>entry.source.mediaKind==='video'&&entry.source.sha256===sha256);
+        if(duplicate){if(await hashFile(duplicate.path)!==sha256)fail('IMPORT_EXISTING_BYTES_CHANGED');return null;}
+        const pending=pendingImports.views().find(entry=>entry.kind==='video'&&pendingImports.get(entry.uploadId).sha256===sha256);
+        if(pending){await pendingImports.checked(pending.uploadId);return null;}
+      }
+      await pendingImports.record({uploadId,kind,label:label.slice(0,160),file,bytes:received,sha256});
       recorded=true;
       return uploadId;
     }finally{
@@ -200,7 +208,9 @@ export async function startServer({workspace,port=8765,previewOptions={},googleP
     return ()=>{mutation=false;release();};
   }
   async function receiveGoogleVideo(input){
-    const uploadId=await recordImport({kind:'video',...input});
+    if(input.kind==='photo')return savePickedPhoto(folder,input);
+    const uploadId=await recordImport({...input,kind:'video',deduplicate:true});
+    if(!uploadId)return 'duplicates';
     try{await finishImport(uploadId);return 'imported';}catch{return 'pending';}
   }
   function startGoogleAutomation(projectKey,mode){
