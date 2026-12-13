@@ -228,6 +228,8 @@ test('lesson defaults yield to explicit sequencing; short lesson cuts stay in or
     assert.equal(simplePurposeDirection(brief,profile),false);
   assert.equal(directionConstraints('教材用、無音にしないで').audioMode,'source');
   assert.equal(directionConstraints('SNS用、元音声は不要').audioMode,'mute');
+  for (const direction of ['効果音なしでSNS用に','教材用、BGM・効果音は不要'])
+    assert.equal(directionConstraints(direction).audioMode,'source');
   assert.equal(directionConstraints('教材用、元の音を残さないで').audioMode,'mute');
   assert.equal(usesLessonOrder('教材用。最初に完成形、その後に準備',{}),false);
   assert.equal(usesLessonOrder('教材用。字幕なし。手順を分かりやすく',{}),true);

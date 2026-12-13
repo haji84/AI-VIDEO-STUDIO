@@ -151,7 +151,7 @@ export function directionConstraints(direction, cutRange) {
   const scoped = /(?:だけ|のみ|それ以外|以外|途中から|後半は|前半は|最初は|最後は|カット目)/u;
   const mute = /(?:無音|消音|ミュート|音声なし|音無し|音なし|音(?:声)?を消)/u;
   const audible = /(?:元の音|元音声|原音|音声を残|音を残|音あり)/u;
-  const audioText = text
+  const audioText = text.replace(/効果音/gu,'SE')
     .replace(/(?:無音|消音|ミュート)(?:に)?(?:は)?(?:しない|せず|なし|不要)/gu, '元音声')
     .replace(/(?:(?:元の?|オリジナルの?)?(?:音声|音)|原音)(?:は|を)?(?:残さない|残さず|使わない|使わず|不要|なし|無し)/gu,'無音');
   const clauses = audioText.split(/[。、，,！!？?\n]/u);
