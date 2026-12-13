@@ -1,7 +1,7 @@
 /** Local desktop editor. Never bind a non-loopback interface or upload off-device. */
 import http from 'node:http';
 import {createReadStream} from 'node:fs';
-import {mkdir,readFile,writeFile,rename,unlink,stat,open,realpath,statfs} from 'node:fs/promises';
+import {mkdir,readFile,writeFile,unlink,stat,open,realpath,statfs} from 'node:fs/promises';
 import {resolve,join,dirname,extname,sep,relative,isAbsolute} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {randomUUID,randomBytes,timingSafeEqual} from 'node:crypto';
@@ -10,7 +10,7 @@ import {promisify} from 'node:util';
 import {setTimeout as delay} from 'node:timers/promises';
 import {createProject,EditSession,buildRenderPlan} from '../../packages/project/project.mjs';
 import {firstCutModes} from '../../packages/project/first-cut.mjs';
-import {hashFile,saveSession,loadSession,verifyBindings,readLocalJson} from '../../packages/project/local-store.mjs';
+import {atomicJson,hashFile,saveSession,loadSession,verifyBindings,readLocalJson} from '../../packages/project/local-store.mjs';
 import {createSyncManager} from './sync-job.mjs';
 import {createFirstCutManager} from './first-cut-job.mjs';
 import {createOutputHistory,captureOutputReceipt,readLastOutputJob} from './output-history.mjs';
@@ -27,11 +27,6 @@ const mediaExtensions=new Set(['.mp4','.mov','.mkv','.webm','.wav','.mp3','.m4a'
 const maxImportBytes=16*1024**3, importDiskReserve=600*1024**2;
 const fail=(message,status=400)=>{const e=new Error(message);e.status=status;throw e;};
 const exists=async file=>{try{await stat(file);return true;}catch(e){if(e.code==='ENOENT')return false;throw e;}};
-async function atomicJson(file,object){
-  const tmp=file+'.'+randomUUID()+'.tmp';
-  try{const handle=await open(tmp,'wx',0o600);try{await handle.writeFile(JSON.stringify(object));await handle.sync();}finally{await handle.close();}await rename(tmp,file);}
-  finally{await unlink(tmp).catch(e=>{if(e.code!=='ENOENT')throw e;});}
-}
 async function jsonBody(req){let bytes=0,parts=[];for await(const chunk of req){bytes+=chunk.length;if(bytes>4*1024**2)fail('編集データが大きすぎます',413);parts.push(chunk);}try{return JSON.parse(Buffer.concat(parts).toString());}catch{fail('編集データを読み込めません');}}
 async function probe(file){
   const python=process.env.AIVS_PYTHON||(process.platform==='win32'?'python':'python3');

@@ -252,7 +252,8 @@ export async function createGooglePhotosImport({
     }
   }
 
-  async function downloadMedia(entry, media, receive, kind = 'video') {
+  async function downloadMedia(entry, item, receive) {
+    const media = item.mediaFile, kind = item.type === 'PHOTO' ? 'photo' : 'video';
     const base = checkedHttps(media.baseUrl);
     if (!mediaHost.test(base.hostname)) fail('Google フォトの動画の取得先を確認できませんでした。', 502);
     base.pathname += kind === 'photo' ? '=d' : '=dv';
@@ -293,7 +294,7 @@ export async function createGooglePhotosImport({
           try{for await(const chunk of response.body)yield chunk;}
           catch{throw Object.assign(new Error('素材の通信が中断されました。再試行してください。'),{status:502,retryable:true});}
         }
-        return await receive({kind,label: filename, extension, body: networkBody(), length,
+        return await receive({kind,itemId:item.id,label: filename, extension, body: networkBody(), length,
           onProgress:bytes=>{progress.receivedBytes+=bytes;}});
       } finally { await discard(response); }
     }
@@ -374,7 +375,7 @@ export async function createGooglePhotosImport({
         let result;
         for(let attempt=1;attempt<=3;attempt++){
           progress.attempt=attempt;
-          try{result=await downloadMedia(entry,item.mediaFile,receive,item.type==='PHOTO'?'photo':'video');break;}
+          try{result=await downloadMedia(entry,item,receive);break;}
           catch(error){if(!error.retryable||attempt===3||entry.controller.signal.aborted)throw error;
             await delay(retryDelayMs*attempt,undefined,{signal:entry.controller.signal});}
         }
