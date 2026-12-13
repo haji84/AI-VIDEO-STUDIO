@@ -307,5 +307,18 @@ for(const mode of ['rough','saved']){
  });
 }
 $('render').onclick=()=>act(async()=>{state.job=await api('/api/render',{method:'POST'});outputView++;historyPanel.invalidate();quality.replaceChildren();$('output').hidden=true;$('download').hidden=true;$('render-state').textContent='作成中。このPCのアプリを終了しないでください。';watch();});
-api('/api/state').then(data=>{state=data;show();if(state.job.status==='RUNNING')watch();else finished(state.job);if(state.job.status!=='PASS')historyPanel.refresh();notice('端末内に保存済み');}).catch(e=>notice(e.message));
+function openDirection(){
+  const fragment=location.hash.slice(1);
+  if(fragment!=='final-cut-section' && !fragment.startsWith('direction='))return;
+  const input=$('edit-direction');
+  if(fragment.startsWith('direction=')){
+    const text=new URLSearchParams(fragment).get('direction')??'';
+    history.replaceState(null,'',location.pathname+location.search+'#final-cut-section');
+    if(text.length>2000){notice('編集の指示は2000文字以内にしてください。');return;}
+    input.value=text;
+  }
+  input.focus();input.scrollIntoView({block:'center'});
+}
+addEventListener('hashchange',openDirection);
+api('/api/state').then(data=>{state=data;show();if(state.job.status==='RUNNING')watch();else finished(state.job);if(state.job.status!=='PASS')historyPanel.refresh();notice('端末内に保存済み');openDirection();}).catch(e=>notice(e.message));
 </script></html>
