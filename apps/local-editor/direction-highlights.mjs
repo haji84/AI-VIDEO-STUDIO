@@ -12,6 +12,18 @@ export function highlightIntent(direction, profile) {
   if (profile?.key==='social' || profile?.key==='reach') return 'automatic';
 }
 
+export function requestedHighlightCount(text) {
+  if (highlightIntent(text)!=='requested') return;
+  const item=String.raw`([0-9]+|一|二|三|四|五|六|七|八|九|十)\s*(?:つ|ヶ所|か所|箇所|シーン|場面|個)(?!目)`;
+  const count=text.match(new RegExp('(?:'+words.source+')'+String.raw`(?:の(?:場面|部分))?\s*(?:を|は|が)?\s*`+item,'u'));
+  const first=text.match(new RegExp(item+String.raw`(?:の)?\s*(?:見どころ|ハイライト|名場面|見せ場)`,'u'));
+  const token=first?.[1] ?? count?.[1];
+  if (!token) return;
+  const value=/^\d+$/u.test(token) ? Number(token) : '〇一二三四五六七八九十'.indexOf(token);
+  if (value<1 || value>32) throw new Error('見どころの数は1〜32の範囲で指定してください。');
+  return value;
+}
+
 const assessmentSchema={type:'object',properties:{
   observation:{type:'string'}, interest:{type:'integer',enum:[0,1,2,3]}
 },required:['observation','interest']};

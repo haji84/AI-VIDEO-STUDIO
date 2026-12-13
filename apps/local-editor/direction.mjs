@@ -4,7 +4,7 @@ import {createProject, validateProject} from '../../packages/project/project.mjs
 
 import {editorialProfile, simplePurposeDirection, purposeDraft, usesLessonOrder, addPurposeRoles} from './direction-purpose.mjs';
 
-import {highlightProfile, highlightIntent, assessHighlights, credibleHighlight, rankedHighlightChoices} from './direction-highlights.mjs';
+import {highlightProfile, highlightIntent, requestedHighlightCount, assessHighlights, credibleHighlight, rankedHighlightChoices} from './direction-highlights.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const visionModel = 'qwen3.5:2b-q4_K_M';
@@ -140,6 +140,7 @@ export function directionConstraints(direction, cutRange) {
   const times = [...text.matchAll(new RegExp(unit, 'g'))];
   let count = Number(text.match(/(\d+)\s*(?:つの|つに分けた)?カット/u)?.[1]) ||
     (/ワンカット|1カットのみ/u.test(text) ? 1 : undefined);
+  count ??= requestedHighlightCount(text);
   if (!total) total = time(text.match(new RegExp(unit+'\\s*(?:に(?:まとめ|収め|仕上げ)|の(?:動画|作品|短編|予告))')));
   if (!count && /(?:導入|冒頭).*(?:本編|中盤).*(?:締め|結末|エンディング)/u.test(text)) count = 3;
   if (!total && times.length === 1 && !each && !/(?:から|以降|地点)/u.test(text.slice(times[0].index + times[0][0].length).trimStart().slice(0,2)))
@@ -326,13 +327,17 @@ async function matchScenes(direction, draft, sheet, observations, constraints, o
       }
     }
     if (repeatedRoles) shot.role = index===0 ? '導入' : index===draft.shots.length-1 ? '締め' : '展開';
+    if (highlightMode==='requested') {
+      choices=choices.filter(credibleHighlight);
+      if (!choices.length) throw new Error('指定した条件で見どころとして選べる場面が足りません。');
+    }
     const ranked=highlightMode && !repeatedRequested
       ? rankedHighlightChoices(choices,selectedRanges,shot,fps) : [];
     // Specific subjects and chronology keep all eligible choices. Generic highlights
     // compare the strongest candidates first, while leaving the model a visual choice.
     if (ranked.length) choices=ranked;
     if (highlightMode && !ranked.length && !repeatedRequested && choices.length &&
-        !orderedLesson && constraints.highlightOnly)
+        !orderedLesson && (constraints.highlightOnly || highlightMode==='requested'))
       throw new Error('選ばれた見どころが重なります。カット数か各カットの尺を減らしてください。');
     if (ranked.length && constraints.highlightOnly && !orderedLesson && (highlightMode==='requested' || index===0)) {
       const best=ranked[0].rank;
@@ -501,10 +506,10 @@ export async function directEdit({project, registry, direction, sourceIds, cutRa
   const plainPurpose=profile && simplePurposeDirection(direction,profile);
   constraints.highlightOnly=Boolean(mode && plainPurpose);
   const fps=project.exportProfile==='review' ? 24 : 30;
-  if (mode==='requested' && plainPurpose && !parsed.count) {
+  if (mode==='requested') {
     const count=sheet.samples.filter(credibleHighlight).length;
     if (!count) throw new Error('映像から見どころとして選べる場面が確認できませんでした。');
-    if (constraints.count>count) {
+    if (!parsed.count && constraints.count>count) {
       if (!parsed.total) constraints.total*=count/constraints.count;
       constraints.count=count;
     }

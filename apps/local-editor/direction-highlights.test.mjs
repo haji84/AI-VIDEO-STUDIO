@@ -6,7 +6,7 @@ import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createProject} from '../../packages/project/project.mjs';
-import {directEdit} from './direction.mjs';
+import {directEdit,directionConstraints} from './direction.mjs';
 import {editorialProfile,simplePurposeDirection} from './direction-purpose.mjs';
 import {highlightIntent,highlightProfile,credibleHighlight,rankedHighlightChoices} from './direction-highlights.mjs';
 
@@ -15,6 +15,10 @@ test('recognizes requests in ordinary Japanese and respects explicit opt-outs an
     assert.equal(highlightIntent(brief),'requested');
     assert.ok(simplePurposeDirection(brief,highlightProfile));
   }
+  for (const text of ['見どころを2つ選んで','２箇所の見どころを探して','ハイライトを二つ見つけて'])
+    assert.equal(directionConstraints(text).count,2,text);
+  assert.equal(directionConstraints('字幕「見どころを2つ」を表示').count,undefined);
+  assert.ok(simplePurposeDirection('動画内から見どころを見つけて',highlightProfile));
   assert.equal(highlightIntent('SNS用にして',editorialProfile('SNS用にして')),'automatic');
   assert.equal(highlightIntent('SNS用、見どころの抽出は不要',editorialProfile('SNS用')),undefined);
   assert.equal(highlightIntent('字幕「見どころ」を表示して'),undefined);
@@ -58,4 +62,5 @@ test('a visible event between the seven old sample times reaches the normal time
   assert.match(shot.role,/明暗の変化/);
   flat=true;
   await assert.rejects(directEdit({...input,direction}),/見どころとして選べる場面/);
+  await assert.rejects(directEdit({...input,direction:'見どころだけで編集して。字幕「ハイライト」を最初に入れて'}),/見どころとして選べる場面/);
 });
