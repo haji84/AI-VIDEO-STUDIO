@@ -28,5 +28,10 @@ test('saved editable clip carries trim and caption offsets, rejects unrepresenta
       endSec:2,parameters:{text:'字幕 <1>'},keyframes:[]}]}];
   const d=document('saved');assert.equal(d.frames,120);assert.match(d.xml,/<gap name="Gap" offset="0s" duration="24\/24s"/);
   assert.match(d.xml,/srcEnable="video"/);assert.match(d.xml,/<title .*offset="60\/24s".*duration="36\/24s"/);
-  assert.match(d.xml,/字幕 &lt;1&gt;/);p.timeline[0].speed=2;assert.throws(()=>document('saved'),/通常速度/);
+  assert.match(d.xml,/字幕 &lt;1&gt;/);
+  assert.doesNotMatch(d.xml,/<marker /);
+  const roles=new Map([['clip_one','手順 <1> & 確認']]);
+  const withRole=finalCutDocument(p,example().media,'/tmp/Test.fcpbundle','saved','教材',roles);
+  assert.match(withRole.xml,/<\/title><marker start="48\/24s" duration="1\/24s" value="手順 &lt;1&gt; &amp; 確認"\/><\/asset-clip>/);
+  p.timeline[0].speed=2;assert.throws(()=>document('saved'),/通常速度/);
 });

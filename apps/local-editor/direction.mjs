@@ -2,6 +2,8 @@ import {spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {createProject, validateProject} from '../../packages/project/project.mjs';
 
+import {editorialProfile, simplePurposeDirection, purposeDraft, usesLessonOrder, addPurposeRoles} from './direction-purpose.mjs';
+
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const visionModel = 'qwen3.5:2b-q4_K_M';
 const editingModel = 'qwen2.5:1.5b';
@@ -149,10 +151,13 @@ export function directionConstraints(direction, cutRange) {
   const scoped = /(?:だけ|のみ|それ以外|以外|途中から|後半は|前半は|最初は|最後は|カット目)/u;
   const mute = /(?:無音|消音|ミュート|音声なし|音無し|音なし|音(?:声)?を消)/u;
   const audible = /(?:元の音|元音声|原音|音声を残|音を残|音あり)/u;
-  const clauses = text.split(/[。、，,！!？?\n]/u);
+  const audioText = text
+    .replace(/(?:無音|消音|ミュート)(?:に)?(?:は)?(?:しない|せず|なし|不要)/gu, '元音声')
+    .replace(/(?:(?:元の?|オリジナルの?)?(?:音声|音)|原音)(?:は|を)?(?:残さない|残さず|使わない|使わず|不要|なし|無し)/gu,'無音');
+  const clauses = audioText.split(/[。、，,！!？?\n]/u);
   const audioClauses = clauses.filter(clause=>mute.test(clause)||audible.test(clause));
   const scopedAudio = audioClauses.some(clause=>scoped.test(clause.replace(/(?:[0-9.:秒分〜~−–—-]+)(?:だけ|のみ)/gu,'')));
-  const audioMode = scopedAudio ? 'perShot' : mute.test(text) ? 'mute' : 'source';
+  const audioMode = scopedAudio ? 'perShot' : mute.test(audioText) ? 'mute' : 'source';
   let span = explicitSourceSpan(text);
   if (cutRange !== undefined) {
     if (!cutRange || typeof cutRange !== 'object' || Array.isArray(cutRange) ||
@@ -212,7 +217,20 @@ export function productionConstraints(direction, sheet, parsed = directionConstr
   const durations = new Map(sheet.samples.filter(s=>!parsed.singleSource || s.source===parsed.singleSource)
     .map(sample=>[sample.source,sample.duration]));
   if (!durations.size) throw new Error('指示された番号の動画がありません。');
-  if (parsed.each || parsed.timingMentions>1) return parsed;
+  const profile=editorialProfile(direction);
+  if (profile && !parsed.span && (parsed.timingMentions<=1 || parsed.each)) {
+    const samples=sheet.samples.filter(s=>durations.has(s.source));
+    const available=[...durations.values()].reduce((sum,n)=>sum+n,0);
+    const aim=profile.seconds.reduce((a,b)=>a+b,0);
+    const pace=parsed.each ?? (/ゆっくり|じっくり/u.test(direction) ? 6 :
+      /速いテンポ|テンポよく/u.test(direction) ? 2 : aim/profile.roles.length);
+    const budget=parsed.total ?? Math.min(Math.floor(available*24)/24,(parsed.count??profile.roles.length)*pace);
+    const count=parsed.count ?? Math.max(1,Math.min(samples.length,profile.roles.length,Math.round(budget/pace)));
+    const total=parsed.total ?? (parsed.each ? count*parsed.each : budget);
+    if (!(total>0)) throw new Error('動画が短すぎて1フレームのカットを作れません。');
+    return {...parsed,total,count,purpose:profile.guide};
+  }
+  if (parsed.each || parsed.timingMentions>1) return profile && !parsed.span ? {...parsed,purpose:profile.guide} : parsed;
   const available = [...durations.values()].reduce((sum,value)=>sum+value,0);
   const brisk = /テンポよく|速いテンポ|予告|短尺|ショート/u.test(direction);
   const slow = /ゆっくり|じっくり|ドキュメンタリー/u.test(direction);
@@ -263,7 +281,7 @@ export async function requestComposition(direction, sheet, sources, observations
   catch { throw new Error('構成の回答が途中で切れました。カット数を減らして再実行してください。'); }
 }
 
-async function matchScenes(direction, draft, sheet, observations, constraints) {
+async function matchScenes(direction, draft, sheet, observations, constraints, orderedLesson=false) {
   const catalog = sheet.samples.filter(s=>!constraints.singleSource || s.source===constraints.singleSource);
   const previous = [];
   const repeatedRequested = /繰り返|リプレイ|反復|同じ(?:場面|カット|映像)/u.test(direction);
@@ -271,18 +289,37 @@ async function matchScenes(direction, draft, sheet, observations, constraints) {
   const segments = direction.split(/(?:から始め(?:て)?|を見せてから|を見せた後(?:で)?|から始まり|その後(?:に)?|続いて|次に|最後に)/u)
     .map(s=>s.replace(/^[、。,\s]+|[、。,\s]+$/gu,'')).filter(Boolean);
   const cues = segments.length===draft.shots.length ? segments : [];
+  // Contact sheets are in source order and then timestamp order. Reserve a possible
+  // chronological continuation for every remaining step before asking the local model.
+  const fitsLater=(sample,later)=>{
+    for (const shot of later) {
+      const next=catalog.find(s=>s.id>sample.id && s.duration+1e-7>=shot.seconds);
+      if (!next) return false;
+      sample=next;
+    }
+    return true;
+  };
   for (const [index,shot] of draft.shots.entries()) {
     if ((constraints.fromBeginning || constraints.exactStart!==undefined) && index===0) continue;
     const longEnough = catalog.filter(s=>s.duration+1e-7>=shot.seconds);
     const unused = longEnough.filter(s=>!previous.includes(s.id));
-    const choices = unused.length && !repeatedRequested ? unused : longEnough;
+    let choices = unused.length && !repeatedRequested ? unused : longEnough;
+    if (orderedLesson) {
+      const next=longEnough.filter(s=>s.id>(previous.at(-1)??0) && fitsLater(s,draft.shots.slice(index+1)));
+      if (next.length) choices=next;
+      else {
+        const forward=longEnough.filter(s=>s.id>=(previous.at(-1)??0));
+        if (!forward.length) throw new Error('教材の手順を素材順に配置できません。カット数か尺を短くしてください。');
+        choices=forward;
+      }
+    }
     if (repeatedRoles) shot.role = index===0 ? '導入' : index===draft.shots.length-1 ? '締め' : '展開';
     const frames = choices.map(s=>s.id);
     const format = {type:'object',properties:{id:{type:'integer',enum:[0,...frames]}},required:['id']};
     const request = JSON.stringify({brief:direction,shot:index+1,count:draft.shots.length,
       purpose:shot.role, suggestedFrame:shot.frame, previouslySelected:previous,
       available:choices.map(s=>[s.id,s.source,Number(s.at.toFixed(2))]), observations});
-    const cue = cues[index]?.split(/[、。]/u)[0].replace(/(?:で締める|で終わる|で終える|を見せる|を映す).*$/u,'').trim();
+    const cue = constraints.purpose && draft.shots.length===1 ? undefined : cues[index]?.split(/[、。]/u)[0].replace(/(?:で締める|で終わる|で終える|を見せる|を映す).*$/u,'').trim();
     const visible = observations.split('\n').filter(line=>frames.includes(Number(line.match(/^\s*#(\d+)\b/u)?.[1]))).join('\n') || observations;
     const question = cue ? visible+'\nWhich ONE frame best matches: '+cue+'? Allowed ids: '+frames.join(',') : request;
     const answer = await localAnswer(visionModel, [{role:'system', content:cue ?
@@ -301,7 +338,7 @@ function boundedText(value, limit) {
 }
 
 // Build a new local project. The registered original clips and the open editor session stay intact.
-export function compileComposition(project, sources, samples, draft, constraints) {
+export function compileComposition(project, sources, samples, draft, constraints, orderedLesson=false) {
   if (!draft || !boundedText(draft.issue, 500)) throw new Error('構成案の形式を確認できません。');
   if (draft.issue.trim()) throw new Error(draft.issue.trim());
   if (!boundedText(draft.title, 120) || !draft.title.trim() || !Array.isArray(draft.shots) ||
@@ -311,6 +348,24 @@ export function compileComposition(project, sources, samples, draft, constraints
   edited.exportProfile = project.exportProfile;
   const fps = edited.exportProfile === 'review' ? 24 : 30;
   const shots = [];
+  // Allocate each chronological run a non-overlapping part of its source. Reserving
+  // its remaining shots matters when a short clip is used almost in its entirety.
+  const reservedAfter=[];
+  if (orderedLesson) {
+    let nextSource, reserved=0, end=0;
+    for (const shot of draft.shots) {
+      end+=shot.seconds;
+      reservedAfter.push(Math.round(end*fps));
+    }
+    for (let i=draft.shots.length-1;i>=0;i--) {
+      const source=samples.find(s=>s.id===draft.shots[i].frame)?.source;
+      const frames=reservedAfter[i]-(i ? reservedAfter[i-1] : 0);
+      if(source!==nextSource) reserved=0;
+      reservedAfter[i]=reserved;
+      reserved+=frames;
+      nextSource=source;
+    }
+  }
   let cursor = 0, seconds = 0;
   for (const [index, shot] of draft.shots.entries()) {
     const sample = samples.find(s => s.id === shot?.frame);
@@ -326,9 +381,16 @@ export function compileComposition(project, sources, samples, draft, constraints
     if (constraints && constraints.exactStart === undefined) specifiedStart = -1;
     if (constraints?.fromBeginning && index===0) specifiedStart = 0;
     if (constraints?.exactStart !== undefined && index===0) specifiedStart = constraints.exactStart;
-    const start = specifiedStart < 0
+    let start = specifiedStart < 0
       ? Math.max(0, Math.min(limit-frames, Math.round(sample.at * fps - frames / 2)))
       : Math.round(specifiedStart * fps);
+    if (orderedLesson) {
+      const last=shots.at(-1);
+      const earliest=last?.source===sample.source ? Math.round((last.sourceStart+last.durationSec)*fps) : 0;
+      const latest=limit-frames-reservedAfter[index];
+      if(latest<earliest) throw new Error('教材の各手順を重複なく配置するには、完成尺か各カットの長さを短くしてください。');
+      start=Math.max(earliest,Math.min(start,latest));
+    }
     if (frames < 1 || frames > limit || start+frames > limit)
       throw new Error('カット'+(index+1)+'の範囲が素材'+sample.source+'の長さに収まりません。');
     const clipId = 'clip_direction_'+(index+1), durationSec = frames / fps;
@@ -381,8 +443,10 @@ export async function directEdit({project, registry, direction, sourceIds, cutRa
   // The thumbnails use per-sheet numbers. The planner and timeline use the project's video numbers.
   for (const sample of sheet.samples) sample.source = sources.indexOf(selected[sample.source-1]) + 1;
   const {span,singleSource} = parsed;
+  const profile=editorialProfile(direction);
+  const timedDirection=profile ? direction.normalize('NFKC').replace(profile.match,'').replace(/(?:用|向け)(?=に|で|、|。|$)/u,'') : direction;
   if (span && (singleSource !== undefined || selected.length===1) &&
-      (plainTimedEdit(direction) || openingTrim(direction))) {
+      (plainTimedEdit(timedDirection) || openingTrim(timedDirection))) {
     const sample = sheet.samples.find(s => singleSource === undefined || s.source===singleSource);
     if (!sample) throw new Error('指示された番号の動画がありません。');
     const seconds = span.end-span.start;
@@ -393,6 +457,16 @@ export async function directEdit({project, registry, direction, sourceIds, cutRa
   }
   const observations = await describeFrames(sheet);
   const constraints = productionConstraints(direction,sheet,parsed);
+  const orderedLesson=profile?.key==='lesson' && Boolean(constraints.purpose) && usesLessonOrder(direction,constraints);
+  if (profile && constraints.purpose && simplePurposeDirection(direction,profile) &&
+      (!constraints.wantsCaptions || constraints.captionsOff) && constraints.audioMode!=='perShot') {
+    const fps=project.exportProfile==='review' ? 24 : 30;
+    const draft=purposeDraft(profile,constraints,sheet.samples,fps);
+    if (draft) {
+      await matchScenes(direction,draft,sheet,observations,constraints,orderedLesson);
+      return {...compileComposition(project,sources,sheet.samples,draft,constraints,orderedLesson),purpose:profile.key};
+    }
+  }
   let correction = '';
   for (let attempt = 0; attempt < 2; attempt++) {
     const draft = await requestComposition(direction, sheet, sources, observations, correction, constraints);
@@ -400,8 +474,10 @@ export async function directEdit({project, registry, direction, sourceIds, cutRa
     try {
       // Reject an unusable model response before spending time matching individual shots.
       compileComposition(project, sources, sheet.samples, draft, constraints);
-      await matchScenes(direction, draft, sheet, observations, constraints);
-      return compileComposition(project, sources, sheet.samples, draft, constraints);
+      if (constraints.purpose && profile) addPurposeRoles(profile,draft.shots);
+      await matchScenes(direction, draft, sheet, observations, constraints,orderedLesson);
+      return {...compileComposition(project, sources, sheet.samples, draft, constraints,orderedLesson),
+        ...(constraints.purpose && profile ? {purpose:profile.key} : {})};
     }
     catch (error) {
       if (attempt) throw error;

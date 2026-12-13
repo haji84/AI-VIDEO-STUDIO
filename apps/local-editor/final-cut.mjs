@@ -29,7 +29,7 @@ function savedCuts(plan) {
   return cuts;
 }
 
-export function finalCutDocument(project, media, library, mode, name) {
+export function finalCutDocument(project, media, library, mode, name, rolesByClip) {
   const plan = buildRenderPlan(project);
   if (!['rough','saved'].includes(mode)) throw new Error('Final Cut Proに渡す編集方法を選んでください。');
   const [width,height,fps] = mode === 'rough' ? profiles.fullhd : profiles[plan.exportProfile];
@@ -72,6 +72,8 @@ export function finalCutDocument(project, media, library, mode, name) {
       const text=xml(effect.parameters.text), style='style'+(++titles);
       parts.push('<title ref="basic" name="'+text+'" lane="'+titles+'" offset="'+time(start+begin)+'" start="0s" duration="'+time(stop-begin)+'"><text><text-style ref="'+style+'">'+text+'</text-style></text><text-style-def id="'+style+'"><text-style font="Hiragino Sans" fontSize="'+Math.round(height/16)+'" fontColor="1 1 1 1" alignment="center"/></text-style-def><adjust-transform position="0 -36"/></title>');
     }
+    const role = rolesByClip?.get(cut.clipId);
+    if (role) parts.push('<marker start="'+time(start)+'" duration="'+time(1)+'" value="'+xml(role)+'"/>');
     spine.push('<asset-clip name="'+xml(item.label)+'" ref="'+id+'" offset="'+time(offset)+'" start="'+time(start)+'" duration="'+time(duration)+'" srcEnable="'+(cut.audio?'all':'video')+'">'+parts.join('')+'</asset-clip>');
     end=offset+duration;
   }
@@ -84,7 +86,7 @@ export function finalCutDocument(project, media, library, mode, name) {
     ...spine,'</spine></sequence></project></event></fcpxml>'].join('\n')};
 }
 
-export async function openInFinalCut({project,registry,folder,mode,probe}) {
+export async function openInFinalCut({project,registry,folder,mode,probe,rolesByClip}) {
   if(process.platform!=='darwin')throw new Error('Final Cut Pro連携はMacで利用できます。');
   if(!['rough','saved'].includes(mode))throw new Error('編集方法を確認してください。');
   const ids=new Set(mode==='rough'?project.sourceRefs.filter(s=>s.mediaKind==='video').map(s=>s.assetId):project.timeline.map(c=>c.sourceId));
@@ -101,7 +103,7 @@ export async function openInFinalCut({project,registry,folder,mode,probe}) {
   const library=join(directory,'AI VIDEO STUDIO.fcpbundle');
   const tag=randomUUID().slice(0,8);
   const name=(project.name||'AI VIDEO STUDIO')+' ・ '+(mode==='rough'?'ラフカット':'保存済み編集')+' ・ '+tag;
-  const doc=finalCutDocument(project,media,library,mode,name);
+  const doc=finalCutDocument(project,media,library,mode,name,rolesByClip);
   const file=join(directory,tag+'.fcpxml');
   await writeFile(file,doc.xml,{flag:'wx',mode:0o600});
   try { await run('/usr/bin/open',['-b','com.apple.FinalCut',file],{timeout:20000}); }

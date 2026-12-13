@@ -357,7 +357,10 @@ export async function startServer({workspace,port=8765,previewOptions={},googleP
           const {direction,sourceIds,projectId,cutRange}=await jsonBody(req);
           if(sourceIds!==undefined && projectId!==session.current.projectId)fail('編集中のプロジェクトが変わりました。',409);
           const composition=await directEdit({project:session.current,registry,direction,sourceIds,cutRange});
-          const result=await openInFinalCut({project:composition.edited,registry,folder,mode:'saved',probe});
+          const rolesByClip=composition.purpose
+            ? new Map(composition.edited.timeline.map((clip,index)=>[clip.clipId,composition.shots[index].role]))
+            : undefined;
+          const result=await openInFinalCut({project:composition.edited,registry,folder,mode:'saved',probe,rolesByClip});
           send(res,200,{...result, title:composition.title, shots:composition.shots});return;
         }
         if(path==='/api/final-cut'){
