@@ -1,11 +1,447 @@
 # AI VIDEO STUDIO | Project State
 
-Updated: 2026-10-29 JST / 2026-10-29 UTC
+Updated: 2026-12-14 JST
 Product identity: independent repository, not GORIQ.
 Version label: v0.3.1 design and prototype.
 Production release: **NO**.
 Public video-editing product deployment: **NO**. A static, public GitHub Pages **device diagnostic page only** is deployed from the separate `gh-pages` branch; no source-media upload is implemented.
 Subscription / billing: deferred.
+
+## Editing without a material number, December 14
+
+The owner wants to refer to a registered video naturally from ChatGPT. The currently published tool asks for a number when more than one video is registered. The first usable result is a request with the number omitted that reaches Final Cut Pro and selects the intended real video. The existing private queue, 24-hour retention and Mac receiver are sufficient. The initial working estimate before the code change was not recorded. At 11:59 JST the remaining estimate is 3–10 minutes for the private release, receipt and native timeline verification, contingent on deployment and the receiver polling normally.
+
+At 12:01 JST private version 6, source `427cefc17da16bd1c34968d9ef0de0020409d9c4`, passed its SQLite queue regression and archive validation. A fresh authenticated client discovered that only start and end seconds were required. With two real videos registered, a trim sent with only those two fields reused the previously edited video. The Mac's own scheduled receiver reported done and Final Cut Pro imported one new project 42 seconds after submission. The source file identity, 0–4 s range, 96 timeline frames, original gain and Apple DTD validated. AVPlayer played a preview to 4.00/4.00 s. XML SHA256 `c4d184f5fcbd1b8a4fb339d9bcda77080598d1adda74806a33e02e74c388efa0`. Regression checks also covered general instructions, explicit selection, replay, ambiguous and expired history, and changed catalogs. Physical iPhone input for this release was not measured. No further owner action, deployment retry or paid service was required. Aggregate token usage is unavailable.
+
+## Highlight discovery on the Mac, December 14
+07:35 JST initial estimate. Owner wants to find interesting moments throughout registered footage for the existing Final Cut editing flow. First usable artifact: a grounded highlight sequence from real source, including a moment between the previous seven sample points, with source audio. Reuse local signal analysis, frame interpretation, private tool and installed runtime. Signal extraction and focused fixtures (15–35 min, worker) can run in parallel with direction/planner integration (10–25 min, lead). Installation, comparative native and playback verification plus independent review depend on both (8–30 min, moderate confidence; source decode speed on this Mac determines elapsed time). No paid services or publication of private footage. Generic audience enjoyment requires separate audience feedback.
+
+07:45 JST. Targeted fixtures located quiet visual changes, a rise in audio against a static picture and a late event after the previous sample points. Constant signals produced only contextual samples. On the registered 5,305.7-second recording a first comparison ranked tied peaks too early. Revised scoring and time coverage yielded six measured candidate events and a comparison scene across the source. Whole-source scan ran for 57.6 seconds, measuring 5,308 visual frames (largest sample gap 1.033 seconds) and audio at 0.5-second intervals. The local vision model compares pictures before, at and after each candidate. Source scanning and interpretation use existing tools and weights. Explicit source trims retain their original path.
+
+The initial private-tool request produced a new 3-cut native timeline with original audio. Independent review found natural count and caption wording that could evade the highlight eligibility rule. The installed candidate `dcaebc65e29cf77e9d3c2e5608ceb993745a6a96` handles those combinations and uses measured evidence for native markers. On this candidate 161 JavaScript tests passed with 11 skips and all 12 affected Python tests passed. The final private tool request is checking the natural three-scene wording against the installed app, with native library and playback verification pending.
+
+07:47 JST. The final release received the owner's private ChatGPT tool request using natural Japanese counting. The background Mac receiver reported done in 90.6 seconds including polling. Final Cut Pro 12.3 imported a new native project with three four-second AV cuts, original gain and measured-change timeline markers. Independent artifact review matched the exact center of all three cuts to the full scan candidates. The nearest previous sample was over one minute away in each case. Apple's FCPXML 1.10 DTD validation, native library check, 288-frame H.264/AAC preview decode and Apple AVPlayer playback to 12.00/12.00 seconds passed. Release XML SHA256 `ea55157f7147889c088670d23cae796fb895ea2e0c0ddef984569bb1896bf8c8`, preview SHA256 `9d9adc6a1302efd65f29027f3bff0d2ddcc5ca1cf5fa0f72a4a5cbfdeb191224`. Full-resolution sources, previews, candidate panels and timings are private on the Mac. Audience ratings, spoken-word meaning and a physical iPhone submission of this feature remain unmeasured.
+
+Time from 07:35 start to first native highlight edit approximately 9 minutes, final verified slice approximately 12 minutes. Four corrections addressed temporal bias, custom directions and evidence eligibility, natural counts, and a speculative model description in markers. No further owner directions, added services or billed model calls. Aggregate lead and child usage counts unavailable.
+
+## Purpose-based editing on the Mac, December 14
+03:47 JST initial estimate for this owner request. Reuse the installed local editor, private ChatGPT queue and registered footage. First deliver distinct source-grounded SNS, attention-focused short and instructional timelines while preserving explicit instructions. Allow 15–40 minutes for rules and focused tests, in parallel with official-source research and verification preparation (5–15 minutes), then 10–30 minutes for installation, comparison on the same real footage and review, depending on local model latency. Initial confidence moderate. Existing unrelated device gates retain their status.
+
+03:54 JST. First real social and reach projects appeared at 03:52. Regression found a declined effect could mute source sound. Source-grounded shot matching now compares the intended role with visual observations without a preferred evenly spaced frame. Local rules are derived from [TikTok Creative Codes](https://ads.tiktok.com/business/en-US/creative-codes), the [YouTube Shorts creator interview](https://blog.youtube/creator-and-artist-stories/youtube-shorts-deep-dive/), and [Columbia CTL instructional video design](https://ctl.columbia.edu/resources-and-technology/teaching-with-technology/diy-video/effective-videos/). Durations are editable local defaults. Installed Mac candidate `230e5b7` passes 158 checks with 11 skips. Re-run social and reach on the installed candidate, receive the authenticated lesson request and inspect all three native projects and playable outputs. No phone interaction required to exercise the connected tool.
+
+03:57 JST. Installed signed build `230e5b729bfcfc35aaa9755a03cf7c7b5373022f` created three distinct native Final Cut Pro 12.3 projects from the same registered recording. Every cut carries a role marker. All reference the original media and native audio at original gain. Apple’s FCPXML 1.10 DTD validation, native library project presence and complete video/audio decoding passed. The instructional edit used the existing private ChatGPT tool, receiver and Mac, returning a confirmed new receipt. The physical iPhone was not re-tested for this addition. Social and reach used the installed Mac editor. Private viewing copies reconstructed from the native cuts were played with Apple AVPlayer to within one frame of the end. This feature encodes editorial guidance, and audience or learning outcomes were not measured.
+
+| Purpose | Cut durations (seconds) | Preview frames at 24 fps | XML SHA256 |
+|---|---|---|---|
+| Social | 3, 6, 3 | 288 | `2e4304e15e94b35e7bdb7391a14a226d931187ccd62d3d7649ecf641d2f64828` |
+| Reach | 1.5, 2, 2, 2.5 | 192 | `09e6a0dc7262daaca9634fbc2784fcb7b6ee7e79d6c341603cceb4bbdad0d740` |
+| Instructional | 4, 8, 8, 4 | 576 | `6bdc740669c98616aafc0bfb369640ed10d3eba7619067b0f4ecf47b8ddb03b3` |
+
+The four instructional intervals are chronological and disjoint. Native project creation through the local entry took 14.1 and 19.5 seconds for social and reach. The private instructional receipt was observed within 50 seconds, including queue polling. Reused the registered video, two installed models and existing owner-private plugin. No additional billing or owner action. Two corrections after the first working projects addressed audio negation and undue preference for evenly spaced sample IDs. Aggregate model tokens across agents unavailable. Access-controlled evidence, previews and hash receipts stay on the Mac.
+
+03:58 JST independent review verified the installed code against the pinned commit, three native projects and output digests, role markers, original audio, chronological educational cuts and actual playback logs. First pair of native outputs in approximately 5 minutes, three default profiles reviewed in approximately 11 minutes from the recorded 03:47 start. The wider product retains its existing gates.
+
+04:00 JST. The independent reviewer then reproduced a chronology override in instructional briefs that requested preservation of step order or placed a title at the start. The corrected, installed code is `6c4e7d322c0748148ab8765283307345e40d52ef`. The full affected suite again passed 158 tests with 11 skips. On this build a fresh private ChatGPT request combining both phrasings returned done. The new Apple-DTD-valid Final Cut library project had four chronological, non-overlapping 6-second AV cuts, a single basic title containing the requested text on cut one, and original audio on all four. XML SHA256 `0164e2c96006bbebd3401b82a8062b62aaa2b7721cca711e57f197a8e20245d1`. The three default comparison artifacts above retain their original revision and hashes. Approximately 13 minutes from the 03:47 entry to final corrected runtime acceptance. This third correction was prompted by independent review.
+
+## New iPhone edit after a failed request
+
+00:55 JST, December 14. The owner requests repair of the second mobile
+submission and verification of one new phone message through native editing.
+Initial estimate 8–20 minutes plus physical device access. First reproduce
+the refusal on the deployed code and correct request identity, then verify the
+Japanese brief, preserve delivery replay safety, publish owner-private and
+follow one post-release phone receipt through the real Mac project.
+
+00:58 JST: owner-only Site release
+`a01e958ce1594c4531d97452f763da11cb483922` deployed successfully.
+Reusing the old caller-supplied key reproduced the previous failed receipt
+without enqueueing. A conflict in a paraphrased direction could also reject
+the same key. The historical invocation payload was not recorded. New
+manifests omit that key and recognize individual transport deliveries.
+Reasons for refusing a request are logged as fixed codes, with no prompt
+text, and returned to the caller. Fresh calls, transport replay, failed-key
+reuse, stale catalogs, authorization and leases were tested. The Mac accepts
+the phone's explicit 0–4 s / original gain / no additional sound wording;
+installed revision `c2eda7c`. The authenticated metadata read passed.
+The paired iPhone could not connect through iPhone Mirroring. The owner was
+asked to send one message on the physical phone; watch for a new queue ID
+after 00:58 JST and the matching local and native project receipts.
+No write was submitted by the verifier.
+
+01:02 JST: the owner's physical iPhone message created one fresh receipt
+on v3. Mac acknowledged it and Final Cut Pro created a new 4-second project.
+Inspection detected a real mismatch: source in-point 42390/24 s instead of
+0, even though the correct material and linked source audio were present.
+No verifier edit was submitted. Corrected Mac revision `ecdec46` enforces
+explicit source ranges independently of the language model's shot choice.
+The signed installed app cold-started, and its 143 passing / 11 skipped tests
+include rejection of an interior source frame for a specified opening cut.
+Await the next physical phone receipt to verify its frame range on the Mac.
+
+01:07 JST: the next phone submission received a new queue ID, and the Mac
+rejected the edit before producing XML. The standalone range was still being
+sent through a language model for an ordinary one-cut trim. Published the
+additive owner-private Site version `e9d5e8c1aead916024f6c02dd318a78fd3560cd1`
+and installed the corresponding native editor and receiver at `f2adc0c`.
+A dedicated tool carries the source number, start and end seconds as numbers.
+The queue erases the timing data with the direction on completion. Legacy
+queued edits remain readable. For plain ranges, Mac tests with actual media
+and an unavailable model verify precise cuts and original gain. Confirm the
+new tool once using a separate verifier ID before asking for a phone send.
+
+01:10 JST. Fresh authenticated client discovered the published structured
+trim tool and created a distinct verification receipt. Actual installed Mac
+receiver and Final Cut Pro created exactly one project for material 1 with
+source in-point 0, duration 96/24 s, source gain 0 dB, no additional tracks.
+Apple DTD validation and real-source AV decoding passed. The v4 suite has
+144 passes, 11 skips, zero failures. The separate physical phone check uses a
+fresh receipt, and the verifier ID is excluded from that check.
+
+01:12 JST: owner-private Site revision
+`3ada55a32e0d2fbef11b10671365f2ba28a95fc9` aligns the upper time bound
+with the native 4-hour project limit. An independent reviewer verified the
+earlier 0–4 s artifact and distinguished the authenticated verifier job
+from the outstanding physical phone job. No extra paid service.
+
+## iPhone submission follow-up
+
+00:43 JST. A second authenticated request for material 1 appeared after the
+owner reported sending the phone message. Both the Site and the Mac recorded
+failure, with no new native project. Initial recovery estimate 5–15 minutes
+for diagnosis, correction, receiver retry and native validation. Preserve the
+first receipt and confirm the actual source start, sound and native project.
+
+**Receipt and actual recovery, December 14.** Owner reported sending from
+iPhone. The matching new receipt was accepted at 00:42:24 JST and failed on
+the Mac by 00:42:51, before any model chat call or FCPXML output. The older
+receiver discarded both the reason and the finished instruction, so the
+historical error and the plugin's exact paraphrase cannot be recovered.
+The planner treated the demonstrated Japanese opening-trim phrasing as a scene
+request; the installed correction at `424825f` now resolves the unambiguous
+example to one exact cut at source time zero. Added local failure categories
+without recording prompt text. The repaired acceptance was a distinct
+authenticated request submitted from this session with the suggested wording.
+The background Mac receiver reported done and produced one native library
+project. Explicit source 1, starting frame 0, all 96 frames at 24 fps,
+original sound, DTD validation and real Final Cut Pro playback were verified.
+A local matching H.264 MP4 decoded end to end with stereo audio (−26.5 dB peak).
+Physical phone ingress and corrected native delivery have independent receipts;
+a second physical phone send was not required of the owner or observed.
+Pinned artifacts and receipts are in the private evidence directory. Mac
+regression passed 142 with 11 skips in 13.57s. First recovery at 00:47 JST,
+native playback verification at approximately 00:50. No paid service used.
+Full token count unavailable. Historical product milestones below describe
+their state at their recorded times.
+
+## Owner-private ChatGPT and iPhone editing requests
+
+December 14, 00:22 JST. Owner authorized a private plugin that temporarily
+holds the instruction, material numbers and request status. Local video and
+models stay on the Mac. Initial estimate 20–45 minutes for the private queue,
+Mac receiver and end-to-end checks, subject to native account connection and
+iPhone availability. Verify signed-in owner access, background delivery,
+repeated delivery, actual native edit and phone entry independently.
+
+**December 14, 00:35 JST: private plugin installed and connected.** The
+private Site runs revision `a307713a0174fc035180e2c1e9514d0faf32e32c`;
+the installed Mac receiver and editor use
+`57294d9851e4ba73b399fbdd03dafe47ccfd99a3`. A fresh authenticated native
+plugin client discovered all three tools, read the two current material
+numbers, and submitted a four-second opening from material 1 with original
+sound. The logged-in Mac LaunchAgent picked it up, produced a new Final Cut
+project, and reported done. The live queue no longer contained the direction.
+Apple's DTD, source video/audio decoding and the actual native timeline passed.
+The viewer entered playback and the playhead advanced. A separate half-second
+edit used only material 2; duplicate delivery produced one project. SHA256 of
+the remote edit XML: `8882e8bb4a9e96d78ee69c1e50a26b934df42019dbb6f13694473ad1abeca8ac`.
+Receipts, site repository and the build archive stay in the private evidence
+directory. Final Cut library projects are non-destructive. Receiver polling
+is every 30 seconds while the Mac is awake and the owner logged in.
+
+Independent review caught empty and large catalog handling and old list
+selection; the corrected publication passes the queue tests including asset
+100 and changed fingerprints. Mac runs 141 passed, 11 skipped, 0 failed.
+Time to deployed plugin plus real Mac playback about 13 minutes after
+implementation admission, excluding earlier discovery/consent. Aggregate
+tokens unavailable; one owner cloud authorization, no added paid service.
+The Mac lists a paired physical iPhone. Its ChatGPT conversation has not
+been observed; the remaining signal is the first actual iPhone chat receipt. Ordinary-chat automatic plugin selection and
+any account-level action confirmation remain to be verified on that client.
+Only Mac-registered assets can be referenced. Queue entries expire after
+24 hours; terminal reports clear edit text immediately.
+
+## Mac and ChatGPT entry points
+
+Owner requests operation outside Codex. Initial estimate at 00:07 JST on
+December 14 was 12–25 minutes. Lead owns Finder cold launch and selected-text
+handoff (6–12 minutes), then Mac runtime acceptance (6–13 minutes).
+One independent reviewer admitted. Reuse the installed local models, video
+workspace and reversible native timeline. Test cold launch, selected Japanese
+text and an actual Final Cut project with zero added spend.
+
+**MacBook acceptance passed on source `dbfda9b60fa26c78806c9e98f62fabaccbcbca42`.**
+The signed user application and Finder desktop shortcut are installed. With the
+previous editor stopped, the app started its packaged editor, loaded the same
+local video workspace, and opened the Japanese direction field in Safari.
+The macOS selected-text service accepted a Japanese instruction. Safari
+displayed the exact text before submission. The real edit produced a new
+native Final Cut Pro project: one 4-second opening clip, 96 frames at 24 fps,
+requested editable title and muted source. The XML passed the installed Apple
+DTD and the project appeared in the native library. A cold machine reboot
+and the native ChatGPT app's own menu were not observed. The Mac UI tool
+does not permit control of that app. The installed integration uses the
+standard macOS Services menu or manual paste, with one local execution click.
+
+Independent source review passed after correcting older editor detection,
+the packaged audio dependency and bytecode writes. Full Mac editor regression
+had 135 passes, 11 skips, zero failures. Private receipts include hashes of
+the launcher and generated XML. Approximate elapsed time to live acceptance
+was 10 minutes. No new owner inputs or charges. Total tokens unavailable.
+
+## Japanese direction to Final Cut Pro on Mac
+
+Initial estimate on 2026-12-13 at 23:40 JST: 20–40 minutes elapsed. The
+lead owns local sampled-frame inspection, constrained Japanese planning and
+the UI (10–25 minutes), followed by actual model, native project and media
+acceptance (10–15 minutes). Existing Qwen vision weights, Ollama and Final
+Cut Pro are installed. Memory admission is zero additional agents. Accept
+a composition grounded in the registered videos, editable cuts, captions and
+source audio, different results for different directions, actionable failure
+and a real local playback/export. Owner intervention and spend target zero.
+
+**MacBook live acceptance, 2026-12-14 JST.** Candidate
+`caf5ceb1957e6db97c00ad830ec7576750ccc053` passed four real Chrome editing
+requests on the existing Google Photos workspace. An open-ended teaser
+produced three distinct shots in six seconds. A two-scene direction produced
+two distinct source ranges in six seconds. A three-part brief produced three
+three-second cuts, the specified native Japanese title only on the opening,
+and source audio throughout. A fourth direction produced a four-second silent
+opening shot with a different editable title. The existing editor project
+stayed at revision 3. Final Cut Pro 12.3 opened the three-part sequence, and
+its native export decoded all 216 frames with non-silent stereo audio
+(peak −13.7 dB). The four XML files passed Apple's installed DTD. Hashes and
+Mac verification receipts are held in the private evidence directory.
+
+Mac editor suite: 135 passed, 11 skipped, zero failed. Briefs and sampled
+frames were processed using two preinstalled local models. Up to 24 sampled
+frames across 1–24 sources inform each edit. Scene identification is
+approximate, particularly for brief events between samples. The supported
+operations are cuts, static titles, and linked source sound or mute. Spoken
+word search, transcription, extra soundtracks and speed effects are outside
+this path. Open briefs get a short running time based on pace. Model probes
+exposed duration, mute, trim and duplicate-selection errors, corrected before
+final acceptance. First working native cut at about 10 minutes, final real
+acceptance about 20 minutes elapsed. Additional owner prompts and spend were
+zero. Aggregate tokens and a separate source reviewer were unavailable;
+independent output verification used Final Cut Pro, the DTD and FFmpeg.
+
+## Mac Final Cut Pro automation
+
+Owner requested usable automation in the installed Final Cut Pro. Reuse the local
+editor, registered media and saved edit. Build an editable rough cut directly
+from imported videos and transfer the saved cuts, captions and linked audio.
+Use a dedicated local library and linked original media. First acceptance is
+a real two-source import, native timeline playback, and editable saved captions.
+Initial estimate 15–35 minutes for implementation and Mac verification, assuming
+the installed app accepts FCPXML without additional setup. Resource preflight
+admits zero children. The lead owns implementation and runtime verification.
+
+**MacBook acceptance passed** on source `fb4819a8cc3e13a6cb954e5ba9f5d5af36029336`.
+Both buttons opened editable projects in Final Cut Pro 12.3. Two real Google
+Photos videos produced a 177-frame rough cut at 30 fps. The saved edit opened
+with a separate editable Japanese title and source audio. Both projects played
+to their last frame. The native 6.000-second ProRes export contained 144 video
+frames at 960×540 and non-silent stereo PCM. FFmpeg decoded the entire export.
+Both project XMLs passed the installed Apple DTD. Mac editor regression had
+131 passes, 11 skips and zero failures. Transfer supports normal-speed single
+picture cuts, static titles and matched source audio. Independent music,
+retiming, nonzero source timecode and split-screen transfer are unsupported.
+
+Owner interactions and additional cost were zero. Runtime acceptance took
+about eight minutes from work start. The metadata checks and test report were
+recorded locally by 23:00 JST. A fixture ID needed one correction. Token totals
+were unavailable. Apple import and FFmpeg provided independent runtime checks.
+A separate human or agent source review is pending on the draft PR. Artifact
+hashes, media sizes and regression output are in the private Mac evidence store.
+
+## Issue #67 — Google Photos direct intake (2026-12-13 JST)
+
+**MacBook live single-video import, edit, export and playback passed.** The
+owner completed Google's official Picker. The app saved one full-size video
+directly to its local workspace, displayed it in Chrome, and preserved its
+source hash through editing. A six-second captioned edit exported with source
+audio. Whole-file decode and end-to-end browser playback passed. The local
+evidence directory records exact input/output hashes and duration.
+
+Live intake ran on the source from `4815119a1d79305e414c055f049082b5bec49ab3`.
+The first two attempts had no media bytes before retry; the third succeeded.
+The first Mac transfer fix used `86e9325bbf7d6a95888b08684fa28912e20e901d`.
+A controlled 310-second TLS delay reproduced the earlier fetch header timeout
+and verified the new bounded HTTPS media transfer keeps the same request alive.
+Mac regression with the launcher's Python and media tools: 128 passed, 11
+platform skips. The Chrome fixture passed. The restored real edit/export
+remained playable after the patched launcher restarted. Auto first-cut analysis
+supports sources up to 20 minutes; this longer source was edited on the timeline.
+Google Auth is in Testing with one owner and a local desktop credential (0600).
+
+**Mac live multi-select and repeat passed on the delegated official Safari
+Picker.** One short video and one photo were imported and decoded locally. A
+repeat exposed a second JPEG rendition of the same apparent photo. The new
+store records Google's persistent photo ID and verifies the saved file hash.
+On the corrected path both items were counted as duplicates, with zero new
+files or project revisions. The earlier test rendition is archived privately.
+Runtime fix `0ce0c3011202544272a4eeb831cd8fd3c5b31124`; 129 tests passed,
+11 platform skips, Chrome fixture export/decode and restart passed.
+Physical Windows and phone verification remain open. No connected iPhone or
+identifiable connected ZBook was available to this Mac session. Independent
+review is pending resource admission.
+Private media, identifying filenames and access credentials stay outside Git.
+Private measurements and receipts: sibling `AI-VIDEO-STUDIO-macOS-evidence/2026-12-13/issue67`.
+
+## Local video upload continuation (2026-11-27 JST)
+
+**TESTED_SYNTHETIC on MacBook Chrome.** After interrupting a 16 MiB + 4 KiB
+fixture and reopening the editor, the original file sent only the last 4 KiB.
+The saved SHA-256 matched the selected MP4 and its browser preview opened.
+A second file with the same name, size and first 16 MiB was rejected because its
+tail differed. The local code path passed independent review. Long real media,
+physical exFAT, unattended batching and separate-network devices still need acceptance.
+
+## Hosted Windows launcher and media checks (2026-11-27 JST)
+
+**TESTED_SYNTHETIC.** The Windows runner verified cmd startup, its Japanese
+workspace, native browser dispatch and cleanup on Draft #51 source `7c0addc19`.
+The Linux browser and offline smoke jobs also passed. The separate physical
+ZBook and Mac evidence below remains the basis for device-level observations.
+Live Photos, off-network phones, long real media and the product DoD remain open.
+[Hosted verification](https://github.com/haji84/AI-VIDEO-STUDIO/actions/runs/45945991589)
+
+## ZBook Google Photos authentication setup (2026-11-25 JST)
+
+**IMPLEMENTING; live import NOT_RUN.** At the owner's request, a dedicated Google
+Cloud project was created and its Photos Picker API enabled. Google Auth setup is
+prepared for `AI VIDEO STUDIO` in testing mode, using the owner's existing account
+for support/contact. The final user-data-policy agreement awaits the owner's
+action-time confirmation. Desktop OAuth credentials, local configuration, account
+consent and an owner-selected video download are not yet complete. No billing
+upgrade, credential reuse, private-media transfer or public deployment occurred.
+Media remains targeted to the external SSD.
+[Configuration progress and exact remaining steps](docs/validation/GOOGLE_PHOTOS_ZBOOK_SETUP_2026-11-25.md)
+
+## Physical ZBook with an external SSD (2026-11-25 JST)
+
+**TESTED_SYNTHETIC on the physical ZBook.** Source `4253284038f2e49aeb4c8061b8459f97fe610235`
+in Draft #51 fixes exFAT import, no-clobber MP4 publication, source restoration after
+file-identity changes, and Windows output revalidation despite unchanged timestamps.
+The owner requested external storage. The connected USB/exFAT SSD holds the everyday
+workspace, synthetic fixtures, temporary media and exports. A desktop shortcut opens
+the editor with that storage target.
+
+Chrome verified two retained uploads without resending, reviewed first cut, Japanese
+captions and original-audio MP4, full playback/decode and restart SHA readback. A
+simulated Google Picker flow and saved-project/media recovery also passed. Python 28
+passed. The complete native editor suite reported 102 passed, 11 skipped and 6 failures
+while creating unsupported symlink fixtures on exFAT; this is not an all-green suite.
+The targeted storage and output-integrity regressions passed. The hosted
+validation recorded on 2026-11-27 followed this physical run.
+
+The original v2.2/v2.2.1 archives are now found and match the handoff digests, but the
+old runtime's exact exception call site and repair acceptance remain unverified.
+Live Photos OAuth, off-network phones, large media/performance and product DoD remain open.
+[Physical ZBook evidence](docs/validation/ZBOOK_EXTERNAL_SSD_2026-11-25.md)
+
+## Google Photos on Windows and ZBook (2026-11-24 JST)
+
+**TESTED_SYNTHETIC on Windows Server 2025. Physical ZBook verification is pending.**
+`start-windows.cmd` opens the local editor and finds an installed Desktop OAuth
+configuration. Windows Chrome confirmed local video selection and a simulated
+Photos Picker selection through automatic draft preparation, reviewed edit,
+H.264/AAC export, full playback, and SHA-256 readback after restart. The ZBook
+launch, approved external storage, and the live Google account remain to be verified.
+[Windows evidence](docs/validation/WINDOWS_GOOGLE_PHOTOS_2026-11-24.md)
+
+## Google Photos on MacBook (2026-11-24 JST)
+
+**TESTED_SYNTHETIC in the Mac editor.** Google Photos download guidance and
+local video selection are available in the everyday workspace. The local file
+route starts a first-cut candidate after an eligible import. With Desktop OAuth
+configured, the optional Photos Picker flow waits for the user's selection to
+finish, imports the chosen videos and starts a first-cut candidate in the Mac
+app. Chrome verified this flow with a simulated provider through reviewed edit,
+MP4 output, full decode and playback after restart. The live Google connection
+requires the owner's Desktop OAuth settings and account consent.
+[MacBook evidence and setup](docs/validation/MACOS_GOOGLE_PHOTOS_2026-11-24.md)
+
+## Issue #37 — MacBook everyday launch (2026-11-24 JST)
+
+**TESTED_SYNTHETIC on the physical MacBook.** `start-mac.command` opens the
+local editor from Finder. The app uses the previously verified app-local
+FFmpeg/ffprobe 8.0.3 pair and local Python environment on this Mac. Chrome ran
+a normal one-video import, reviewed first cut, Japanese-captioned MP4 export,
+full playback and restart readback. The two-upload recovery suite also passed.
+The empty everyday workspace is separate from the synthetic tests.
+[MacBook launch and evidence](docs/validation/MACOS_LOCAL_EDITOR_2026-11-24.md)
+
+## Issue #37 — Windows runner verification (2026-11-24 JST)
+
+**TESTED_SYNTHETIC on Windows Server 2025. Physical ZBook is BLOCKED.**
+The existing manual workflow uses the checksum-pinned WinGet Gyan.FFmpeg 9.0.2
+full build in a temporary package layout. Native discovery with a restricted
+launch PATH, Python 24 cases and Node HTTP preflight passed. The Chrome flow
+recovered two uploads without resending, applied the reviewed numerical first cut,
+rendered a Japanese-captioned H.264/AAC MP4 and played to the end before and after
+restart. Full decode and restart SHA-256 readback matched. All three CI jobs
+passed, including four Linux Chrome flows and the offline regression suite.
+[Manual CI](https://github.com/haji84/AI-VIDEO-STUDIO/actions/runs/45213580681)
+
+Tool error JSON preserves Japanese under a legacy console encoding. The first-cut
+and sync workers read Node's UTF-8 JSON explicitly, including when media paths
+contain Japanese and spaces. The Mac's Tailscale client was online. The ZBook
+endpoint, the distributed v2.x ZIP and its original failure location are still
+pending. [Windows runner evidence](docs/validation/WINDOWS_MEDIA_GATE_A_2026-11-24.md) ·
+[Implementation Draft #51](https://github.com/haji84/AI-VIDEO-STUDIO/pull/51)
+
+## Issue #37 — MacBook verification (2026-11-23 JST)
+
+Status: **TESTED_SYNTHETIC on a physical MacBook Pro / physical ZBook BLOCKED**.
+Base main `e1bf222dfe0043e307e3fc3c122e2fe52423dac8`, resumed branch head
+`7aff6b3bd0043c6873ee4c6328da61d45c3112ad`, tested source `de9d303f13500cd4be390748ea8fd57020c236e6`.
+Using one canonical workspace path fixes completed-output recording and recovery
+when macOS supplies a path through `/var`. Repository containment, a shared
+workspace lock and output/report integrity checks passed.
+
+On arm64 macOS 26.6.2, Chrome verified two retained uploads without a resend,
+numerical first-cut review and apply, Japanese captions and original audio,
+full playback, full decode and download SHA-256 after restart. Normal editing and
+cross-workspace relinking also passed. FFmpeg and ffprobe discovery and the JSON
+error cases passed. FFmpeg 8.0.3 was used for the full regression suite because
+8.0 can under-report multichannel true peak. The separate saved-cut preview
+worker stays Linux-only.
+
+The distributed v2.x ZIP and ZBook exception location are still unavailable.
+Actual Windows launches, FFmpeg 9.0.2, the approved storage target and off-network
+phone acceptance remain pending. Product DoD remains open.
+The tested code passed offline, Linux browser and Windows tool fixture CI.
+[MacBook evidence and remaining gates](docs/validation/MACOS_MEDIA_GATE_A_2026-11-23.md) ·
+[Implementation Draft #51](https://github.com/haji84/AI-VIDEO-STUDIO/pull/51) ·
+[CI on the tested code](https://github.com/haji84/AI-VIDEO-STUDIO/actions/runs/45177252481)
+
+## Earlier Linux Issue #37 unit — 2026-11-15 JST
+
+Status: **TESTED_SYNTHETIC / physical ZBook and original ZIP BLOCKED**.
+Base main `e1bf222dfe0043e307e3fc3c122e2fe52423dac8`; implementation `f26002df4e5be8fe0d97dee56d36ceed1d85020b` on
+`fix/zbook-media-preflight-20261115`. Main's import/analysis/render tool discovery
+and JSON guards are aligned; completed failed imports persist and can be retried
+without resend. Shutdown drains mutations; unsupported-hard-link targets use a
+no-overwrite copy fallback. Node196/Python78 and four actual Linux browser paths
+passed, including two-upload recovery → reviewed numerical first-cut → Japanese
+caption/source-audio MP4 → replay/full decode/restart SHA readback.
+
+The exact v2.x ZIP and ZBook stack trace are absent, so their call site and physical
+repair remain unverified. Main's latest observed hosted run40811805222 was green;
+new branch/Windows CI is NOT_RUN. No main merge or remote/public deployment.
+Evidence and remaining Gates A–E:
+[validation](docs/validation/ZBOOK_MEDIA_GATE_A_2026-11-15.md).
 
 ## Integrated synthetic browser acceptance — PR24 (2026-10-29)
 

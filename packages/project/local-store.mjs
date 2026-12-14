@@ -5,6 +5,11 @@ import {createHash,randomUUID} from 'node:crypto';
 import {resolve,dirname,isAbsolute} from 'node:path';
 import {EditSession,validateProject} from './project.mjs';
 
+export async function atomicJson(file,object){
+  const tmp=file+'.'+randomUUID()+'.tmp';
+  try{const handle=await open(tmp,'wx',0o600);try{await handle.writeFile(JSON.stringify(object));await handle.sync();}finally{await handle.close();}await rename(tmp,file);}
+  finally{await unlink(tmp).catch(e=>{if(e.code!=='ENOENT')throw e;});}
+}
 export async function hashFile(file){
   if(!(await stat(file)).isFile())throw new Error('REGULAR_FILE_REQUIRED');
   const hash=createHash('sha256');for await(const chunk of createReadStream(file))hash.update(chunk);
