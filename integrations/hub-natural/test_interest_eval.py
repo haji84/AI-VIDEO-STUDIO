@@ -6,7 +6,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from interest_eval import (SCHEMA, ReviewHold, rank_reviewed,
-                           rank_private_file, evaluated_detections, evaluated_species_windows)
+                           rank_private_file, evaluated_detections, evaluated_species_windows, model_window_suggestion)
 
 SHA1=hashlib.sha256(b'fixture-capture').hexdigest()
 SHA2=hashlib.sha256(b'fixture-vehicle-road').hexdigest()
@@ -233,6 +233,49 @@ class Tests(unittest.TestCase):
         self.assertEqual(r['status'],'CANDIDATES_FOR_HUMAN_REVIEW')
         self.assertEqual(r['openings']['A_challenge']['sourceSha256'], SHA2)
         self.assertFalse(r['publishingAllowed'])
+
+
+    def test_model_window_suggestion_keeps_provenance_unreviewed(self):
+        window = {'sourceSha256': SHA1, 'start': 1, 'end': 4}
+        result = model_window_suggestion(window, {'species': 'habu', 'event': 'capture'})
+        self.assertEqual(result['speciesPrediction'], dict(window, species='habu', reviewed=False,
+                                                           speciesEvidence='model_suggestion'))
+        self.assertEqual(result['eventWindowCandidate'], dict(window, event='capture', reviewed=False,
+                                                              eventEvidence='model_suggestion'))
+        self.assertFalse(result['publishingAllowed'])
+        self.assertFalse(result['temporalEventBoundariesVerified'])
+        self.assertFalse(result['inferenceMissing'])
+        with self.assertRaisesRegex(ReviewHold, 'SPECIES_TRUTH_UNVERIFIED'):
+            evaluated_species_windows([result['speciesPrediction']], [])
+        with self.assertRaisesRegex(ReviewHold, 'UNVERIFIED_GROUND_TRUTH'):
+            evaluated_detections([result['eventWindowCandidate']], [])
+        gold = dict(window, species='habu', reviewed=True, speciesEvidence='human_checked', reviewNight='fixture')
+        self.assertEqual(evaluated_species_windows([gold], [result['speciesPrediction']])['truePositive'], 1)
+
+    def test_model_window_suggestion_missing_is_unknown_not_negative(self):
+        window = {'sourceSha256': SHA1, 'start': 1, 'end': 4}
+        result = model_window_suggestion(window, None)
+        self.assertTrue(result['inferenceMissing'])
+        self.assertEqual(result['speciesPrediction']['species'], 'unknown')
+        self.assertEqual(result['eventWindowCandidate']['event'], 'unknown')
+        gold = dict(window, species='habu', reviewed=True, speciesEvidence='human_checked', reviewNight='fixture')
+        metrics = evaluated_species_windows([gold], [result['speciesPrediction']])
+        self.assertEqual(metrics['abstainedPositive'], 1)
+        self.assertEqual(metrics['strictRecall'], 0)
+
+    def test_model_window_suggestion_rejects_generic_scores_and_spoofed_provenance(self):
+        window = {'sourceSha256': SHA1, 'start': 1, 'end': 4}
+        for answer in ({'observation': 'fixture', 'interest': 3}, {'species': 'habu', 'event': 'capture', 'reviewed': True},
+                       {'species': 'habu', 'event': 'capture', 'sourceSha256': SHA2},
+                       {'species': 'habu', 'event': 'capture', 'start': 0},
+                       {'species': ['habu'], 'event': 'capture'}, {'species': 'habu', 'event': {}},
+                       {'species': 'snake', 'event': 'capture'}, {'species': 'habu', 'event': 'fake'}):
+            with self.subTest(answer=answer), self.assertRaisesRegex(ReviewHold, 'MODEL_ANSWER_INVALID'):
+                model_window_suggestion(window, answer)
+        for bad_window in (dict(window, start=True), dict(window, end=122), dict(window, end=1),
+                           dict(window, sourceSha256='wrong'), dict(window, reviewed=True)):
+            with self.subTest(window=bad_window), self.assertRaisesRegex(ReviewHold, 'MODEL_WINDOW_INVALID'):
+                model_window_suggestion(bad_window, None)
 
 
 if __name__=='__main__': unittest.main()
