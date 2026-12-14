@@ -402,6 +402,38 @@ def evaluated_species_windows(truth, predictions):
     }
 
 
+def model_window_suggestion(window, answer):
+    """Bind one untrusted model answer to a caller-selected evaluation window.
+
+    The caller must verify source bytes and select the window before inference.
+    An explicit None represents missing inference, not a negative observation.
+    Event candidates describe a window, not verified temporal event boundaries.
+    Never copy model-supplied provenance, editorial scores or approval fields.
+    """
+    if not isinstance(window, dict) or set(window) != {'sourceSha256', 'start', 'end'}:
+        raise ReviewHold('MODEL_WINDOW_INVALID')
+    sha, start, end = window['sourceSha256'], window['start'], window['end']
+    if (not isinstance(sha, str) or not HEX64.fullmatch(sha) or
+            not (_bounded(start, 0, 14400) and _bounded(end, 0, 14400) and 0 < end-start <= 120)):
+        raise ReviewHold('MODEL_WINDOW_INVALID')
+    missing = answer is None
+    if missing:
+        answer = {'species': 'unknown', 'event': 'unknown'}
+    if (not isinstance(answer, dict) or set(answer) != {'species', 'event'} or
+            not isinstance(answer['species'], str) or answer['species'] not in ('habu', 'not_habu', 'unknown') or
+            not isinstance(answer['event'], str) or answer['event'] not in TAGS):
+        raise ReviewHold('MODEL_ANSWER_INVALID')
+    return {
+        'speciesPrediction': {**window, 'species': answer['species'],
+                              'reviewed': False, 'speciesEvidence': 'model_suggestion'},
+        'eventWindowCandidate': {**window, 'event': answer['event'],
+                                 'reviewed': False, 'eventEvidence': 'model_suggestion'},
+        'inferenceMissing': missing,
+        'temporalEventBoundariesVerified': False,
+        'publishingAllowed': False,
+    }
+
+
 def rank_private_file(input_path, output_path):
     inp=Path(input_path).resolve(strict=True)
     out=Path(output_path).resolve()
