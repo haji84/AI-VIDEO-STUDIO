@@ -241,7 +241,8 @@ class Tests(unittest.TestCase):
         self.assertEqual(result['speciesPrediction'], dict(window, species='habu', reviewed=False,
                                                            speciesEvidence='model_suggestion'))
         self.assertEqual(result['eventWindowCandidate'], dict(window, event='capture', reviewed=False,
-                                                              eventEvidence='model_suggestion'))
+                                                              eventEvidence='model_window_suggestion',
+                                                              temporalEventBoundariesVerified=False))
         self.assertFalse(result['publishingAllowed'])
         self.assertFalse(result['temporalEventBoundariesVerified'])
         self.assertFalse(result['inferenceMissing'])
@@ -251,6 +252,18 @@ class Tests(unittest.TestCase):
             evaluated_detections([result['eventWindowCandidate']], [])
         gold = dict(window, species='habu', reviewed=True, speciesEvidence='human_checked', reviewNight='fixture')
         self.assertEqual(evaluated_species_windows([gold], [result['speciesPrediction']])['truePositive'], 1)
+
+    def test_event_window_candidate_cannot_be_scored_as_localized_detection(self):
+        window = {'sourceSha256': SHA1, 'start': 1, 'end': 4}
+        gold = dict(window, event='capture', reviewed=True, eventEvidence='human_checked', reviewNight='fixture')
+        candidate = model_window_suggestion(window, {'species': 'habu', 'event': 'capture'})['eventWindowCandidate']
+        for item in (candidate, {k: v for k, v in candidate.items() if k != 'temporalEventBoundariesVerified'},
+                     {k: v for k, v in candidate.items() if k != 'eventEvidence'}):
+            with self.subTest(item=item), self.assertRaisesRegex(ReviewHold, 'EVENT_WINDOW_NOT_LOCALIZED'):
+                evaluated_detections([gold], [item])
+        # Existing explicit interval predictions retain the original IoU behavior.
+        localized = dict(window, event='capture')
+        self.assertEqual(evaluated_detections([gold], [localized])['truePositive'], 1)
 
     def test_model_window_suggestion_missing_is_unknown_not_negative(self):
         window = {'sourceSha256': SHA1, 'start': 1, 'end': 4}
