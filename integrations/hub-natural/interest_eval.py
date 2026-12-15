@@ -252,6 +252,12 @@ def evaluated_detections(truth, predictions, *, min_overlap=.4):
                 raise ReviewHold("EVAL_EVENT_INVALID")
             if not (_bounded(x.get('start'),0,14400) and _bounded(x.get('end'),0,14400) and x['end'] > x['start']):
                 raise ReviewHold("EVAL_INTERVAL_INVALID")
+    # A classifier's sampled window is not a temporal event localization.
+    # Reject the nested candidate even if the caller dropped its outer envelope.
+    for x in predictions:
+        if (x.get('eventEvidence') == 'model_window_suggestion' or
+                x.get('temporalEventBoundariesVerified') is False):
+            raise ReviewHold('EVENT_WINDOW_NOT_LOCALIZED')
     # Human-check declarations are necessary, but cannot prove independence.
     seen_truth = set()
     source_nights = {}
@@ -427,7 +433,8 @@ def model_window_suggestion(window, answer):
         'speciesPrediction': {**window, 'species': answer['species'],
                               'reviewed': False, 'speciesEvidence': 'model_suggestion'},
         'eventWindowCandidate': {**window, 'event': answer['event'],
-                                 'reviewed': False, 'eventEvidence': 'model_suggestion'},
+                                 'reviewed': False, 'eventEvidence': 'model_window_suggestion',
+                                 'temporalEventBoundariesVerified': False},
         'inferenceMissing': missing,
         'temporalEventBoundariesVerified': False,
         'publishingAllowed': False,
