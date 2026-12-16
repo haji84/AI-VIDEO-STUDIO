@@ -6,7 +6,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from interest_eval import (SCHEMA, ReviewHold, rank_reviewed,
-                           rank_private_file, evaluated_detections, evaluated_species_windows, model_window_suggestion)
+                           rank_private_file, evaluated_detections, evaluated_species_windows, model_window_suggestion, evaluated_event_windows)
 
 SHA1=hashlib.sha256(b'fixture-capture').hexdigest()
 SHA2=hashlib.sha256(b'fixture-vehicle-road').hexdigest()
@@ -289,6 +289,55 @@ class Tests(unittest.TestCase):
                            dict(window, sourceSha256='wrong'), dict(window, reviewed=True)):
             with self.subTest(window=bad_window), self.assertRaisesRegex(ReviewHold, 'MODEL_WINDOW_INVALID'):
                 model_window_suggestion(bad_window, None)
+
+
+
+    def test_event_window_eval_measures_classification_not_localization(self):
+        labels = ['capture', 'capture', 'discovery', 'observation', 'no_event', 'unknown']
+        windows = [dict(sourceSha256=SHA1, start=i, end=i+1) for i in range(len(labels))]
+        gold = [dict(w, event=label, reviewed=True, eventEvidence='human_checked',
+                     reviewNight='fixture') for w, label in zip(windows, labels)]
+        predictions = [model_window_suggestion(windows[i], dict(species='unknown', event=label))['eventWindowCandidate']
+                       for i, label in [(0,'capture'),(2,'capture'),(3,'unknown'),(4,'no_event'),(5,'capture')]]
+        r = evaluated_event_windows(gold, predictions)
+        self.assertEqual((r['knownTruth'], r['unknownTruth'], r['missingPredictions'], r['abstainedKnown']), (5,1,1,2))
+        self.assertEqual((r['strictAccuracy'], r['knownTruthCoverage']), (.4,.6))
+        capture = r['perEvent']['capture']
+        self.assertEqual((capture['truePositive'], capture['falsePositive'], capture['falseNegative']), (1,1,1))
+        self.assertEqual((capture['precision'], capture['strictRecall'], capture['strictF1']), (.5,.5,.5))
+        self.assertEqual(r['confusion']['discovery']['capture'], 1)
+        self.assertEqual(r['perEvent']['no_event']['strictRecall'], 1)
+        self.assertFalse(r['temporalEventBoundariesVerified'])
+        self.assertFalse(r['productionApproved'])
+        self.assertFalse(r['publishingAllowed'])
+        self.assertIsNone(r['independentNights'])
+
+    def test_event_window_eval_rejects_unreviewed_gold_and_scope_errors(self):
+        w = dict(sourceSha256=SHA1, start=1, end=4)
+        gold = dict(w, event='discovery', reviewed=True, eventEvidence='human_checked', reviewNight='fixture')
+        pred = model_window_suggestion(w, None)['eventWindowCandidate']
+        for truth, predictions, reason in [
+            ([dict(gold, reviewed=False)], [], 'TRUTH_UNVERIFIED'),
+            ([gold], [dict(pred, sourceSha256=SHA2)], 'OUT_OF_SCOPE'),
+            ([gold,gold], [], 'DUPLICATE'),
+            ([gold], [pred,pred], 'DUPLICATE'),
+            ([gold,dict(gold,start=2,end=5)], [], 'OVERLAP'),
+            ([gold,dict(gold,start=4,end=5,reviewNight='other')], [], 'NIGHT_CONFLICT'),
+            ([gold], [dict(pred, reviewed=True)], 'PREDICTION_PROVENANCE_INVALID'),
+            ([gold], [{k:v for k,v in pred.items() if k != 'eventEvidence'}], 'PREDICTION_PROVENANCE_INVALID'),
+            ([gold], [dict(pred,event={})], 'LABEL_INVALID'),
+        ]:
+            with self.subTest(reason=reason), self.assertRaisesRegex(ReviewHold, reason):
+                evaluated_event_windows(truth, predictions)
+
+    def test_event_window_eval_never_counts_unknown_gold_as_negative(self):
+        w = dict(sourceSha256=SHA1, start=1, end=4)
+        gold = dict(w, event='unknown', reviewed=True, eventEvidence='human_checked', reviewNight='fixture')
+        pred = model_window_suggestion(w, dict(species='unknown', event='capture'))['eventWindowCandidate']
+        r = evaluated_event_windows([gold], [pred])
+        self.assertIsNone(r['strictAccuracy'])
+        self.assertEqual(r['perEvent']['capture']['falsePositive'], 0)
+        self.assertEqual(r['declaredNights'], 0)
 
 
 if __name__=='__main__': unittest.main()

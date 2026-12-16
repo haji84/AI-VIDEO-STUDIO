@@ -455,3 +455,91 @@ def rank_private_file(input_path, output_path):
         raise ReviewHold("OUTPUT_ALREADY_EXISTS")
     out.write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf8')
     return result
+
+def evaluated_event_windows(truth, predictions):
+    """Score one dominant event per predeclared window, NOT event localization.
+
+    Gold must be independently human-checked in practice; declarations alone
+    cannot establish independence. Mixed or unidentifiable windows may be
+    labeled unknown. Missing or abstained predictions do not earn credit.
+    """
+    def index(rows, gold):
+        if not isinstance(rows, list) or len(rows) > 10000:
+            raise ReviewHold('EVENT_WINDOW_INPUT_INVALID')
+        result = {}
+        for row in rows:
+            if not isinstance(row, dict):
+                raise ReviewHold('EVENT_WINDOW_INPUT_INVALID')
+            sha, start, end = row.get('sourceSha256'), row.get('start'), row.get('end')
+            if (not isinstance(sha, str) or not HEX64.fullmatch(sha) or
+                    not (_bounded(start, 0, 14400) and _bounded(end, 0, 14400)
+                         and 0 < end-start <= 120)):
+                raise ReviewHold('EVENT_WINDOW_INVALID')
+            label = row.get('event')
+            if not isinstance(label, str) or label not in TAGS:
+                raise ReviewHold('EVENT_WINDOW_LABEL_INVALID')
+            if gold:
+                if row.get('reviewed') is not True or row.get('eventEvidence') != 'human_checked':
+                    raise ReviewHold('EVENT_WINDOW_TRUTH_UNVERIFIED')
+            elif (row.get('reviewed') is not False or
+                  row.get('eventEvidence') != 'model_window_suggestion' or
+                  row.get('temporalEventBoundariesVerified') is not False):
+                raise ReviewHold('EVENT_WINDOW_PREDICTION_PROVENANCE_INVALID')
+            key = (sha, start, end)
+            if key in result:
+                raise ReviewHold('EVENT_WINDOW_DUPLICATE')
+            result[key] = row
+        return result
+
+    gold, predicted = index(truth, True), index(predictions, False)
+    if predicted.keys() - gold.keys():
+        raise ReviewHold('EVENT_WINDOW_OUT_OF_SCOPE')
+    last_end, nights = {}, {}
+    for sha, start, end in sorted(gold):
+        if start < last_end.get(sha, 0):
+            raise ReviewHold('EVENT_WINDOW_OVERLAP')
+        last_end[sha] = end
+        night = gold[sha, start, end].get('reviewNight')
+        if not isinstance(night, str) or not night or night.strip() != night:
+            raise ReviewHold('EVENT_WINDOW_NIGHT_INVALID')
+        if nights.setdefault(sha, night) != night:
+            raise ReviewHold('EVENT_WINDOW_NIGHT_CONFLICT')
+
+    labels = sorted(TAGS - {'unknown'})
+    confusion = {label: dict.fromkeys(labels + ['unknown'], 0) for label in labels}
+    known_nights = set()
+    missing = unknown_truth = 0
+    for key, row in gold.items():
+        actual = row['event']
+        missing += key not in predicted
+        if actual == 'unknown':
+            unknown_truth += 1
+            continue
+        guess = predicted[key]['event'] if key in predicted else 'unknown'
+        confusion[actual][guess] += 1
+        known_nights.add(nights[key[0]])
+
+    def ratio(a, b):
+        return round(a / b, 4) if b else None
+
+    per_event = {}
+    for label in labels:
+        tp = confusion[label][label]
+        support = sum(confusion[label].values())
+        fp = sum(confusion[other][label] for other in labels if other != label)
+        fn = support - tp
+        per_event[label] = {'truePositive': tp, 'falsePositive': fp, 'falseNegative': fn,
+                            'labeledPositive': support, 'abstainedPositive': confusion[label]['unknown'],
+                            'precision': ratio(tp, tp + fp), 'strictRecall': ratio(tp, support),
+                            'strictF1': ratio(2 * tp, 2 * tp + fp + fn)}
+    known = len(gold) - unknown_truth
+    correct = sum(confusion[label][label] for label in labels)
+    abstained = sum(confusion[label]['unknown'] for label in labels)
+    return {'status': 'EVENT_WINDOW_METRICS_ONLY_INDEPENDENCE_NOT_VERIFIED',
+            'confusion': confusion, 'perEvent': per_event, 'knownTruth': known,
+            'unknownTruth': unknown_truth, 'missingPredictions': missing,
+            'abstainedKnown': abstained, 'strictAccuracy': ratio(correct, known),
+            'knownTruthCoverage': ratio(known - abstained, known),
+            'declaredNights': len(known_nights), 'independentNights': None,
+            'holdoutIndependence': 'NOT_VERIFIED', 'temporalEventBoundariesVerified': False,
+            'productionApproved': False, 'publishingAllowed': False}
