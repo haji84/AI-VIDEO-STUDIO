@@ -543,3 +543,105 @@ def evaluated_event_windows(truth, predictions):
             'declaredNights': len(known_nights), 'independentNights': None,
             'holdoutIndependence': 'NOT_VERIFIED', 'temporalEventBoundariesVerified': False,
             'productionApproved': False, 'publishingAllowed': False}
+
+def freeze_holdout_windows(development, windows, model_config_sha256):
+    """Commit to exact windows and declared development inventory before inference.
+
+    Keep the returned digest independently in private storage before seeing
+    predictions. This checks declared splits, not actual model training history.
+    """
+    if not isinstance(model_config_sha256, str) or not HEX64.fullmatch(model_config_sha256):
+        raise ReviewHold('HOLDOUT_MODEL_CONFIG_INVALID')
+    if (not isinstance(development, list) or not 1 <= len(development) <= 10000 or
+            not isinstance(windows, list) or not 1 <= len(windows) <= 10000):
+        raise ReviewHold('HOLDOUT_INVENTORY_INVALID')
+
+    def identity(row, keys):
+        if not isinstance(row, dict) or set(row) != keys:
+            raise ReviewHold('HOLDOUT_ROW_INVALID')
+        sha, night = row['sourceSha256'], row['reviewNight']
+        if (not isinstance(sha, str) or not HEX64.fullmatch(sha) or
+                not isinstance(night, str) or not 1 <= len(night) <= 128 or night.strip() != night):
+            raise ReviewHold('HOLDOUT_IDENTITY_INVALID')
+        return sha, night
+
+    dev = {}
+    for row in development:
+        sha, night = identity(row, {'sourceSha256', 'reviewNight'})
+        if sha in dev:
+            raise ReviewHold('HOLDOUT_DEVELOPMENT_DUPLICATE')
+        dev[sha] = night
+    dev_nights = set(dev.values())
+    holdout_nights, normalized = {}, []
+    for row in windows:
+        sha, night = identity(row, {'sourceSha256', 'reviewNight', 'start', 'end'})
+        start, end = row['start'], row['end']
+        if not (_bounded(start, 0, 14400) and _bounded(end, 0, 14400) and 0 < end-start <= 120):
+            raise ReviewHold('HOLDOUT_INTERVAL_INVALID')
+        if sha in dev or night in dev_nights:
+            raise ReviewHold('HOLDOUT_DEVELOPMENT_LEAKAGE')
+        if holdout_nights.setdefault(sha, night) != night:
+            raise ReviewHold('HOLDOUT_NIGHT_CONFLICT')
+        normalized.append((sha, float(start) or 0.0, float(end), night))
+    normalized.sort()
+    last = {}
+    for sha, start, end, night in normalized:
+        if start < last.get(sha, 0):
+            raise ReviewHold('HOLDOUT_WINDOW_OVERLAP')
+        last[sha] = end
+    payload = {'schema': 'hub-natural-frozen-holdout-v1', 'development': sorted(dev.items()),
+               'windows': normalized, 'modelConfigSha256': model_config_sha256}
+    digest = hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=True,
+                                       separators=(',', ':'), allow_nan=False).encode('ascii')).hexdigest()
+    return {'planSha256': digest, 'windows': len(normalized),
+            'declaredHoldoutNights': len(set(holdout_nights.values())),
+            'holdoutIndependence': 'NOT_VERIFIED', 'productionApproved': False,
+            'publishingAllowed': False}
+
+
+def evaluate_frozen_holdout(development, windows, model_config_sha256, expected_plan_sha256,
+                            truth, answers):
+    """Score all committed windows; unknown gold and missing predictions remain visible.
+
+    The expected digest must come from the independent pre-inference record.
+    No claim is made that the declared model config was actually executed.
+    """
+    plan = freeze_holdout_windows(development, windows, model_config_sha256)
+    if expected_plan_sha256 != plan['planSha256']:
+        raise ReviewHold('HOLDOUT_PLAN_CHANGED')
+    if (not isinstance(truth, list) or len(truth) != len(windows) or
+            not isinstance(answers, list) or len(answers) > len(windows)):
+        raise ReviewHold('HOLDOUT_SUBMISSION_INVALID')
+    def key(row):
+        return (row['sourceSha256'], row['start'], row['end'])
+    expected = {key(row): row['reviewNight'] for row in windows}
+    gold_keys = set()
+    truth_keys = {'sourceSha256', 'start', 'end', 'reviewNight', 'species', 'event',
+                  'reviewed', 'speciesEvidence', 'eventEvidence'}
+    for row in truth:
+        if (not isinstance(row, dict) or set(row) != truth_keys or
+                not isinstance(row['sourceSha256'], str) or
+                not (_bounded(row['start'], 0, 14400) and _bounded(row['end'], 0, 14400)) or
+                not isinstance(row['species'], str) or not isinstance(row['event'], str)):
+            raise ReviewHold('HOLDOUT_TRUTH_INVALID')
+        k = key(row)
+        if k in gold_keys or k not in expected or row['reviewNight'] != expected[k]:
+            raise ReviewHold('HOLDOUT_TRUTH_SCOPE_CHANGED')
+        gold_keys.add(k)
+    seen, species, events = set(), [], []
+    for row in answers:
+        if not isinstance(row, dict) or set(row) != {'sourceSha256', 'start', 'end', 'answer'}:
+            raise ReviewHold('HOLDOUT_ANSWER_INVALID')
+        window = {k: row[k] for k in ('sourceSha256', 'start', 'end')}
+        bound = model_window_suggestion(window, row['answer'])
+        k = key(window)
+        if k in seen or k not in expected:
+            raise ReviewHold('HOLDOUT_ANSWER_SCOPE_CHANGED')
+        seen.add(k)
+        if not bound['inferenceMissing']:
+            species.append(bound['speciesPrediction'])
+            events.append(bound['eventWindowCandidate'])
+    return {**plan, 'status': 'FROZEN_WINDOW_METRICS_ONLY',
+            'species': evaluated_species_windows(truth, species),
+            'events': evaluated_event_windows(truth, events),
+            'modelExecutionVerified': False}
