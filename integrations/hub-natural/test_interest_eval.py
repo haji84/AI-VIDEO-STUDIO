@@ -6,7 +6,8 @@ from pathlib import Path
 import tempfile
 import unittest
 from interest_eval import (SCHEMA, ReviewHold, rank_reviewed,
-                           rank_private_file, evaluated_detections, evaluated_species_windows, model_window_suggestion, evaluated_event_windows)
+                           rank_private_file, evaluated_detections, evaluated_species_windows, model_window_suggestion, evaluated_event_windows,
+                           freeze_holdout_windows, evaluate_frozen_holdout)
 
 SHA1=hashlib.sha256(b'fixture-capture').hexdigest()
 SHA2=hashlib.sha256(b'fixture-vehicle-road').hexdigest()
@@ -338,6 +339,55 @@ class Tests(unittest.TestCase):
         self.assertIsNone(r['strictAccuracy'])
         self.assertEqual(r['perEvent']['capture']['falsePositive'], 0)
         self.assertEqual(r['declaredNights'], 0)
+
+
+
+
+    def test_frozen_holdout_rejects_leakage_and_plan_changes(self):
+        dev = [dict(sourceSha256=SHA1, reviewNight='dev')]
+        windows = [dict(sourceSha256=SHA2, reviewNight='future', start=0, end=2),
+                   dict(sourceSha256=SHA2, reviewNight='future', start=2, end=4)]
+        digest = freeze_holdout_windows(dev, windows, SHA1)['planSha256']
+        self.assertEqual(digest, freeze_holdout_windows(dev, windows[::-1], SHA1)['planSha256'])
+        self.assertNotEqual(digest, freeze_holdout_windows(dev, windows, SHA2)['planSha256'])
+        for changed, reason in [
+            ([dict(windows[0], sourceSha256=SHA1)], 'LEAKAGE'),
+            ([dict(windows[0], reviewNight='dev')], 'LEAKAGE'),
+            ([windows[0], dict(windows[1], start=1)], 'OVERLAP'),
+            ([windows[0], dict(windows[1], reviewNight='other')], 'NIGHT_CONFLICT'),
+            ([dict(windows[0], event='capture')], 'ROW_INVALID'),
+        ]:
+            with self.subTest(reason=reason), self.assertRaisesRegex(ReviewHold, reason):
+                freeze_holdout_windows(dev, changed, SHA1)
+        with self.assertRaisesRegex(ReviewHold, 'PLAN_CHANGED'):
+            evaluate_frozen_holdout(dev, windows[:1], SHA1, digest, [], [])
+
+    def test_frozen_holdout_scores_all_windows_and_rejects_scope_changes(self):
+        dev = [dict(sourceSha256=SHA1, reviewNight='dev')]
+        windows = [dict(sourceSha256=SHA2, reviewNight='future', start=i, end=i+1) for i in range(3)]
+        digest = freeze_holdout_windows(dev, windows, SHA1)['planSha256']
+        gold = [dict(w, species=s, event=e, reviewed=True, speciesEvidence='human_checked',
+                     eventEvidence='human_checked') for w, (s,e) in zip(windows,
+                     [('habu','capture'), ('habu','discovery'), ('not_habu','no_event')])]
+        answers = [dict(sourceSha256=SHA2, start=0, end=1, answer=dict(species='habu', event='capture')),
+                   dict(sourceSha256=SHA2, start=1, end=2, answer=None)]
+        result = evaluate_frozen_holdout(dev, windows, SHA1, digest, gold, answers)
+        self.assertEqual(result['species']['strictRecall'], .5)
+        self.assertEqual(result['events']['strictAccuracy'], .3333)
+        self.assertEqual(result['species']['missingPredictions'], 2)
+        self.assertFalse(result['modelExecutionVerified'])
+        self.assertFalse(result['publishingAllowed'])
+        self.assertEqual(result['holdoutIndependence'], 'NOT_VERIFIED')
+        for bad_gold, bad_answers, reason in [
+            (gold[:2], answers, 'SUBMISSION_INVALID'),
+            ([gold[0], gold[0], gold[2]], answers, 'TRUTH_SCOPE_CHANGED'),
+            ([dict(gold[0], reviewNight='other'), *gold[1:]], answers, 'TRUTH_SCOPE_CHANGED'),
+            (gold, [answers[0], answers[0]], 'ANSWER_SCOPE_CHANGED'),
+            (gold, [dict(answers[0], start=3, end=4)], 'ANSWER_SCOPE_CHANGED'),
+            (gold, [dict(answers[0], reviewed=True)], 'ANSWER_INVALID'),
+        ]:
+            with self.subTest(reason=reason), self.assertRaisesRegex(ReviewHold, reason):
+                evaluate_frozen_holdout(dev, windows, SHA1, digest, bad_gold, bad_answers)
 
 
 if __name__=='__main__': unittest.main()
